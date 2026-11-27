@@ -18,6 +18,7 @@ One `units` tree per deployment: supplier (root) > Level 1 retail brand > Level 
 - **Developer access** (`20261126000200_developer.sql`): `users.is_developer` marks the platform developer on every deployment (`npm run developer:set -- --email ...`; `golive:check` fails without one). Nobody, including the service role, can change their role, deactivate, unmark or delete them; admins can only `request_developer_removal`, and only the developer can approve. Never weaken this guard. It is visible on People, never hidden.
 - **Magic links only.** No password UI. Re-test emails open a landing page with a Start button; only the POST to `/api/retest/start` issues a session (mail scanners prefetch GETs).
 - **Courses are built in the app** (`/build`, admins) through `/api/courses` under the admin's session. Quiz question shape is enforced in the database (`quizzes_check_questions`); `lib/quiz-csv.ts` and `lib/course-check.ts` are the shared parse and publish rules. Never delete content that has learner progress.
+- **Mastery** (`20261201000100_mastery.sql`): one skill list per site; questions are tagged in `question_skills` (from the question maker's `skill` field, see `docs/QUESTION-MAKER-SKILLS.md`, or the builder). Scoring is in the database (`_skill_mastery`): first answers only, quick check answers weigh 3, drills 2, quiz 1, halving every 60 days. Staff get levels only (`my_mastery`); percentages only via `skills_report`, scoped to the caller. Never compute mastery in TypeScript.
 - **Watch tracking** counts unique seconds seen, at least 90% of duration. The server keeps `greatest(existing, incoming)`, so scrubbing to the end never counts.
 - **No em dashes** in UI copy or email. Australian English, plain language. The readers are retail staff.
 - Schema changes are migration files in `supabase/migrations/`. Never instruct dashboard changes.
@@ -33,6 +34,7 @@ After editing a brand file run `npm run brand:build` (regenerates the magic-link
 Demo rows carry `demo_tag` and `.invalid` emails (the database enforces both). `app_settings.environment` is `demo` or `production` (default production) and the database refuses demo rows in production.
 
 - `npm run seed:load -- --mark-demo` builds the Octolab demo tree, staff, course, assignments and progress (flips a brand-new database to demo mode).
+- `npm run seed:mastery` adds the demo skill list, tags the demo questions and builds answer history for demo staff (demo mode only).
 - `npm run seed:purge` deletes everything the seed created.
 - `npm run admin:bootstrap -- --email x --name "Y" --supplier "Z"` creates the first real admin.
 - `npm run developer:set -- --email x` marks the platform developer (run on every deployment).

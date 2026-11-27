@@ -14,11 +14,15 @@
 //   "lesson": {
 //     "idea": "the idea the questions test (shown to the admin, not to staff)",
 //     "expectancy": "shown above the video",
-//     "questions": [{ "id", "text", "options": [2..6], "correct_index", "explanation" }],
+//     "questions": [{ "id", "text", "options": [2..6], "correct_index", "explanation", "skill" }],
 //     "written_prompts": [{ "id", "prompt", "model_answer", "max_words" }]
 //   },
 //   "skipped": [{ "id", "type", "stem", "reason" }]
 // }
+//
+// "skill" is optional: the name of the skill the question tests, from the
+// site's one skill list (Mastery). A name the site doesn't have yet is added
+// to the list on import; admins can rename or merge skills on the Skills page.
 //
 // Shared by the browser (instant preview) and the API route (the check that
 // counts). The database refuses anything malformed regardless.
@@ -50,6 +54,8 @@ export type LessonImport = {
   idea: string | null;
   expectancy: string | null;
   questions: QuizQuestion[];
+  /** question id -> skill name, for questions that name one. */
+  skills: Record<string, string>;
   written_prompts: WrittenPrompt[];
   skipped: { id: string; type: string; stem: string; reason: string }[];
 };
@@ -112,7 +118,16 @@ export function parseLessonImport(input: string): { value: LessonImport | null; 
   const src = (r.source ?? {}) as Record<string, unknown>;
   const errors: string[] = [];
 
-  const questions = Array.isArray(lesson.questions) ? (lesson.questions as QuizQuestion[]) : [];
+  const rawQuestions = Array.isArray(lesson.questions) ? (lesson.questions as (QuizQuestion & { skill?: unknown })[]) : [];
+  // The skill travels separately; the quiz itself keeps only what it marks.
+  const skills: Record<string, string> = {};
+  const questions: QuizQuestion[] = rawQuestions.map((q) => {
+    if (!q || typeof q !== 'object') return q as QuizQuestion;
+    const { skill, ...rest } = q;
+    const name = text(skill, 80);
+    if (name && typeof rest.id === 'string') skills[rest.id] = name;
+    return rest as QuizQuestion;
+  });
   const qProblem = questionsProblem(questions);
   if (qProblem) errors.push(qProblem);
 
@@ -151,6 +166,7 @@ export function parseLessonImport(input: string): { value: LessonImport | null; 
     idea: text(lesson.idea, 1000),
     expectancy,
     questions: questions.slice(0, MAX_QUESTIONS),
+    skills,
     written_prompts: prompts,
     skipped,
   };

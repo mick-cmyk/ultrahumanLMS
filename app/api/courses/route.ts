@@ -264,6 +264,7 @@ async function handle(supabase: SupabaseClient, b: Body): Promise<Record<string,
           },
           str(b.note, 500)
         );
+        await tagQuestions(supabase, lessonId, b.skills);
         return { ok: true, note: STAGED };
       }
       if ((questions as unknown[]).length === 0) {
@@ -279,6 +280,44 @@ async function handle(supabase: SupabaseClient, b: Body): Promise<Record<string,
         await supabase.from('lessons').update({ expectancy: str(b.expectancy, 1000) || null }).eq('id', lessonId)
       );
       await setWrittenPrompts(supabase, lessonId, b.written_prompts ?? []);
+      await tagQuestions(supabase, lessonId, b.skills);
+      return { ok: true };
+    }
+
+    // ------------------------------------------------------------- skills
+    // One skill list for the site (Mastery). Tags apply straight away: they
+    // change how answers are counted, not what staff are asked.
+    case 'skill.create': {
+      const name = str(b.name, 80) || fail('Give the skill a name.');
+      const row = check(
+        await supabase.from('skills').insert({ name, description: str(b.description, 500) || null }).select('id').single()
+      );
+      return { id: row!.id };
+    }
+    case 'skill.update': {
+      const patch: Record<string, unknown> = {};
+      if ('name' in b) patch.name = str(b.name, 80) || fail('The skill needs a name.');
+      if ('description' in b) patch.description = str(b.description, 500) || null;
+      check(await supabase.from('skills').update(patch).eq('id', id || fail('Missing skill.')));
+      return { ok: true };
+    }
+    case 'skill.delete': {
+      check(await supabase.from('skills').delete().eq('id', id || fail('Missing skill.')));
+      return { ok: true };
+    }
+    case 'question.skill': {
+      const lessonId = str(b.lesson_id, 64) || fail('Missing lesson.');
+      const questionId = str(b.question_id, 100) || fail('Missing question.');
+      const skillId = str(b.skill_id, 64);
+      if (skillId) {
+        check(
+          await supabase
+            .from('question_skills')
+            .upsert({ lesson_id: lessonId, question_id: questionId, skill_id: skillId }, { onConflict: 'lesson_id,question_id' })
+        );
+      } else {
+        check(await supabase.from('question_skills').delete().eq('lesson_id', lessonId).eq('question_id', questionId));
+      }
       return { ok: true };
     }
 
@@ -307,6 +346,30 @@ async function handle(supabase: SupabaseClient, b: Body): Promise<Record<string,
     }
   }
   fail('Unknown action.');
+}
+
+// Tags from a question maker file: { question_id: skill name }. A skill name
+// the site doesn't have yet is added to the list (matched ignoring case).
+async function tagQuestions(supabase: SupabaseClient, lessonId: string, raw: unknown) {
+  if (!raw || typeof raw !== 'object') return;
+  const wanted = Object.entries(raw as Record<string, unknown>)
+    .map(([qid, name]) => [str(qid, 100), str(name, 80)] as const)
+    .filter((p): p is readonly [string, string] => Boolean(p[0] && p[1]))
+    .slice(0, 50);
+  if (wanted.length === 0) return;
+  const existing = (check(await supabase.from('skills').select('id, name')) ?? []) as { id: string; name: string }[];
+  const byName = new Map(existing.map((s) => [s.name.trim().toLowerCase(), s.id]));
+  for (const [, name] of wanted) {
+    if (byName.has(name.toLowerCase())) continue;
+    const row = check(await supabase.from('skills').insert({ name }).select('id').single());
+    byName.set(name.toLowerCase(), row!.id as string);
+  }
+  check(
+    await supabase.from('question_skills').upsert(
+      wanted.map(([qid, name]) => ({ lesson_id: lessonId, question_id: qid, skill_id: byName.get(name.toLowerCase())! })),
+      { onConflict: 'lesson_id,question_id' }
+    )
+  );
 }
 
 async function refuseIfProgress(supabase: SupabaseClient, lessonIds: string[], what: string) {
@@ -447,6 +510,7 @@ async function setWrittenPrompts(supabase: SupabaseClient, lessonId: string, pro
 function friendly(message: string): string {
   const quiz = message.match(/invalid quiz: (.*)/);
   if (quiz) return `The questions weren't saved: ${quiz[1]}.`;
+  if (/skills_name_key/.test(message)) return 'There is already a skill with that name.';
   if (/row-level security|permission denied/i.test(message)) return 'Only admins can change courses.';
   return message;
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { createContext, useContext, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { courseApi, download, formatDuration, parseDuration } from '../api';
 import { SendToManager } from './check/send-to-manager';
@@ -33,6 +33,10 @@ type Lesson = {
   draft: { note: string | null; created_at: string; questions?: QuizQuestion[]; pass_mark?: number } | null;
 };
 type Module = { id: string; title: string; intro: string | null; lessons: Lesson[] };
+/** The site's skill list and which skill each question tests ("lessonId:questionId" -> skill id). */
+export type SkillTags = { skills: { id: string; name: string }[]; tags: Record<string, string> };
+const SkillsContext = createContext<SkillTags>({ skills: [], tags: {} });
+
 /** Thumbnails (from Bunny) and the course cover, worked out on the server. */
 export type Pictures = {
   cover: string | null;
@@ -85,8 +89,19 @@ function Msg({ msg, dirty = false }: { msg: { kind: 'ok' | 'error' | 'note'; tex
   );
 }
 
-export function CourseEditor({ course, pictures, lookupAvailable }: { course: Course; pictures: Pictures; lookupAvailable: boolean }) {
+export function CourseEditor({
+  course,
+  pictures,
+  skills,
+  lookupAvailable,
+}: {
+  course: Course;
+  pictures: Pictures;
+  skills: SkillTags;
+  lookupAvailable: boolean;
+}) {
   return (
+    <SkillsContext.Provider value={skills}>
     <div className="space-y-8">
       <CourseDetails course={course} pictures={pictures} />
       {course.modules.map((m, i) => (
@@ -105,6 +120,40 @@ export function CourseEditor({ course, pictures, lookupAvailable }: { course: Co
       {course.modules.length > 0 && <ScormExport courseId={course.id} />}
       <DeleteCourse course={course} />
     </div>
+    </SkillsContext.Provider>
+  );
+}
+
+// Which skill a question tests, for Mastery. Saves as soon as it's picked.
+function SkillPicker({ lessonId, questionId }: { lessonId: string; questionId: string }) {
+  const { skills, tags } = useContext(SkillsContext);
+  const s = useSave();
+  const current = tags[`${lessonId}:${questionId}`] ?? '';
+  if (skills.length === 0) {
+    return (
+      <p className="mt-2 text-xs text-gray-500">
+        Skill: none yet. Add skills on the <a href="/skills" className="underline">Skill list</a> page to track mastery.
+      </p>
+    );
+  }
+  return (
+    <label className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+      <span className="text-gray-600">Skill it tests</span>
+      <select
+        value={current}
+        disabled={s.busy}
+        className="rounded border border-gray-300 bg-surface px-2 py-1"
+        onChange={(e) => s.save({ action: 'question.skill', lesson_id: lessonId, question_id: questionId, skill_id: e.target.value || null }, 'Skill saved.')}
+      >
+        <option value="">Not set</option>
+        {skills.map((k) => (
+          <option key={k.id} value={k.id}>
+            {k.name}
+          </option>
+        ))}
+      </select>
+      <Msg msg={s.msg} />
+    </label>
   );
 }
 
@@ -655,6 +704,7 @@ function Questions({ lesson }: { lesson: Lesson }) {
 
       {!pending ? (
         <QuestionList
+          lessonId={lesson.id}
           questions={current}
           editingDraft={editingDraft}
           busy={s.busy}
@@ -762,11 +812,13 @@ function move<T>(list: T[], from: number, to: number): T[] {
 // The lesson's questions, each with Edit, Move up, Move down and Delete, and
 // an "Add a question" form at the end. Every change saves straight away.
 function QuestionList({
+  lessonId,
   questions,
   editingDraft,
   busy,
   onSave,
 }: {
+  lessonId: string;
   questions: QuizQuestion[];
   editingDraft: boolean;
   busy: boolean;
@@ -808,6 +860,7 @@ function QuestionList({
                   ))}
                 </ul>
                 {q.explanation && <p className="mt-1 text-gray-600">Why: {q.explanation}</p>}
+                <SkillPicker lessonId={lessonId} questionId={q.id} />
                 <div className="mt-2 flex flex-wrap gap-2">
                   <button type="button" className={btn} disabled={busy || editing !== null} onClick={() => setEditing(i)}>
                     Edit
@@ -1135,6 +1188,7 @@ function ImportPreview({
                   <p className="font-medium">
                     {i + 1}. {q.text}
                   </p>
+                  {v.skills[q.id] && <p className="text-xs text-gray-600">Skill: {v.skills[q.id]}</p>}
                   <ul className="mt-1 space-y-0.5">
                     {q.options.map((o, j) => (
                       <li key={j} className={j === q.correct_index ? 'font-medium text-green-800' : 'text-gray-700'}>
@@ -1194,6 +1248,7 @@ function ImportPreview({
                     action: 'lesson.import',
                     lesson_id: lesson.id,
                     questions: v.questions,
+                    skills: v.skills,
                     written_prompts: v.written_prompts,
                     expectancy: v.expectancy,
                     pass_mark: passMark,

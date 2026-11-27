@@ -29,11 +29,21 @@ function menuFor(role: Role, unread: number): NavSection[] {
     case 'learner':
       return [learning, messages];
     case 'viewer':
-      return [{ title: 'Reporting', links: [{ href: '/reports', label: 'Reporting' }] }, messages];
+      return [
+        { title: 'Reporting', links: [{ href: '/reports', label: 'Reporting' }, { href: '/reports/skills', label: 'Skills' }] },
+        messages,
+      ];
     case 'manager':
       return [
         learning,
-        { title: 'My team', links: [{ href: '/team', label: 'My team' }, { href: '/reports', label: 'Reporting' }] },
+        {
+          title: 'My team',
+          links: [
+            { href: '/team', label: 'My team' },
+            { href: '/reports', label: 'Reporting' },
+            { href: '/reports/skills', label: 'Skills' },
+          ],
+        },
         messages,
       ];
     case 'admin':
@@ -43,12 +53,20 @@ function menuFor(role: Role, unread: number): NavSection[] {
           title: 'Manage',
           links: [
             { href: '/reports', label: 'Reporting' },
+            { href: '/reports/skills', label: 'Skills' },
             { href: '/people', label: 'People' },
             { href: '/structure', label: 'Structure' },
             { href: '/assign', label: 'Assign' },
           ],
         },
-        { title: 'Courses', links: [{ href: '/build', label: 'Courses' }, { href: '/import', label: 'Import SCORM' }] },
+        {
+          title: 'Courses',
+          links: [
+            { href: '/build', label: 'Courses' },
+            { href: '/skills', label: 'Skill list' },
+            { href: '/import', label: 'Import SCORM' },
+          ],
+        },
         messages,
         { title: 'Site', links: [{ href: '/settings', label: 'Settings' }] },
       ];

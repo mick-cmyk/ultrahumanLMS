@@ -17,7 +17,9 @@ export type NavSection = { title: string; links: NavLink[] };
 
 const FOLD_KEY = 'nav-folded';
 
-function isActive(path: string, href: string): boolean {
+// Does this link cover the page at `path`? (My training also covers courses,
+// lessons and quick checks.)
+function covers(path: string, href: string): boolean {
   if (href === '/') return path === '/' || path.startsWith('/courses') || path.startsWith('/lessons') || path.startsWith('/retest');
   return path === href || path.startsWith(`${href}/`);
 }
@@ -40,6 +42,18 @@ function Badge({ n }: { n?: number }) {
     </span>
   );
 }
+
+// The one link to highlight: the closest match, so /reports/skills lights up
+// Skills and not Reporting too.
+function currentHref(sections: NavSection[], path: string): string {
+  const all = sections.flatMap((s) => s.links.flatMap((l) => [l, ...(l.children ?? [])]));
+  return all
+    .filter((l) => covers(path, l.href))
+    .sort((a, b) => b.href.length - a.href.length)[0]?.href ?? '';
+}
+
+// `path` below is the href of the current link (see currentHref).
+const isActive = (current: string, href: string) => current === href;
 
 function Item({ link, path }: { link: NavLink; path: string }) {
   const active = isActive(path, link.href);
@@ -188,7 +202,7 @@ export function SideNav({
         </span>
       </div>
       <nav aria-label="Main" className="min-h-0 flex-1 overflow-y-auto">
-        <Sections sections={sections} path={path} />
+        <Sections sections={sections} path={currentHref(sections, path)} />
       </nav>
       <div className="flex items-center justify-between gap-2 border-t border-gray-200 pt-3">{footer}</div>
     </div>

@@ -1,6 +1,6 @@
 -- One question at a time: check_quiz_answer marks a single answer with the
 -- explanation, only for a watched lesson in an assigned, published course,
--- and records nothing (scoring still happens in record_quiz_attempt).
+-- and keeps the first answer to each question (scoring happens in record_quiz_attempt).
 -- Run with `supabase test db` (pgTAP), or `npm run test:db:local`.
 begin;
 select * from no_plan();
@@ -34,10 +34,11 @@ select throws_ok($$select public.check_quiz_answer('e3000000-0000-0000-0000-0000
   'P0001', 'quiz not available: watch the lesson first', 'no marking before the video is watched');
 select ok((public.record_watch_progress('e3000000-0000-0000-0000-000000000001', 0.95)).watched_at is not null, 'video watched');
 
-select is((public.check_quiz_answer('e3000000-0000-0000-0000-000000000001', 'q1', 2)) ->> 'correct', 'true', 'right answer is marked correct');
-select is((public.check_quiz_answer('e3000000-0000-0000-0000-000000000001', 'q1', 2)) ->> 'explanation', 'Because z.', 'the explanation comes back');
 select is((public.check_quiz_answer('e3000000-0000-0000-0000-000000000001', 'q1', 0)) ->> 'correct', 'false', 'wrong answer is marked wrong');
 select is((public.check_quiz_answer('e3000000-0000-0000-0000-000000000001', 'q1', 0)) ->> 'correct_index', '2', 'a wrong answer shows which one was right');
+select is((public.check_quiz_answer('e3000000-0000-0000-0000-000000000001', 'q1', 0)) ->> 'explanation', 'Because z.', 'the explanation comes back');
+select is((public.check_quiz_answer('e3000000-0000-0000-0000-000000000001', 'q1', 2)) ->> 'correct', 'false', 'the first answer stands');
+select is((public.check_quiz_answer('e3000000-0000-0000-0000-000000000001', 'q2', 0)) ->> 'correct', 'true', 'right answer is marked correct');
 select ok((public.check_quiz_answer('e3000000-0000-0000-0000-000000000001', 'q2', 0)) ? 'explanation', 'a question with no explanation still answers');
 select throws_ok($$select public.check_quiz_answer('e3000000-0000-0000-0000-000000000001', 'q1', 3)$$,
   'P0001', 'pick one of the answers', 'an answer that does not exist is refused');
@@ -47,10 +48,12 @@ select throws_ok($$select public.check_quiz_answer('e3000000-0000-0000-0000-0000
   'P0001', 'quiz not available: watch the lesson first', 'an unknown question is refused');
 select is((select quiz_attempts from public.lesson_progress
            where user_id = 'b3000000-0000-0000-0000-000000000001' and lesson_id = 'e3000000-0000-0000-0000-000000000001'),
-          0, 'checking answers records no attempt');
+          0, 'checking answers does not count as an attempt');
 
--- The attempt is still scored by record_quiz_attempt.
-select is((public.record_quiz_attempt('e3000000-0000-0000-0000-000000000001', '{"q1":2,"q2":0}')) ->> 'passed', 'true', 'finishing the quiz still scores it');
+-- The attempt is scored by record_quiz_attempt, with the first answers.
+select is((public.record_quiz_attempt('e3000000-0000-0000-0000-000000000001', '{"q1":2,"q2":0}')) ->> 'correct_count', '1', 'a changed answer sent at the end does not count');
+-- The next attempt starts fresh.
+select is((public.check_quiz_answer('e3000000-0000-0000-0000-000000000001', 'q1', 2)) ->> 'correct', 'true', 'the next attempt takes a fresh answer');
 reset role;
 
 -- A learner the course is not assigned to gets nothing, even with progress.

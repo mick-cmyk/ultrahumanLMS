@@ -7,6 +7,7 @@ import { RETEST_MAX_CYCLES } from '@/lib/constants';
 import { cap, getBrand } from '@/brands';
 import { Landing } from '@/components/landing';
 import { Thumb } from '@/components/thumb';
+import { MasteryCard, type MyMastery } from '@/components/mastery-card';
 import { coverUrl, videoThumbnails } from '@/lib/thumbnails';
 
 const check = getBrand().voice.checkName;
@@ -59,6 +60,8 @@ export default async function HomePage() {
     { data: brand },
     { data: announcements },
     { data: threads },
+    { data: mastery },
+    { count: skillCount },
   ] = await Promise.all([
     supabase
       .from('courses')
@@ -71,6 +74,8 @@ export default async function HomePage() {
     supabase.rpc('my_brand'),
     supabase.rpc('my_announcements', { p_limit: 5 }),
     supabase.rpc('my_threads', { p_limit: 5 }),
+    supabase.rpc('my_mastery'),
+    supabase.from('skills').select('id', { count: 'exact', head: true }),
   ]);
 
   // Never render a false "nothing assigned": if the data layer failed, fail
@@ -249,6 +254,9 @@ export default async function HomePage() {
           </section>
         </div>
       )}
+
+      {/* Mastery: only once the site has a skill list. */}
+      {myCourses.length > 0 && (skillCount ?? 0) > 0 && mastery && <MasteryCard data={mastery as MyMastery} />}
 
       {latest.length > 0 && (
         <section className="space-y-3" aria-labelledby="latest-heading">

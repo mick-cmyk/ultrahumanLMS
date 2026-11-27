@@ -38,6 +38,24 @@ describe('parseLessonImport', () => {
     const bad = { ...good, lesson: { ...good.lesson, questions: [{ id: 'q1', text: 'x', options: ['a'], correct_index: 0 }] } };
     expect(parseLessonImport(JSON.stringify(bad)).value).toBeNull();
   });
+  it('reads the skill each question tests, and keeps it out of the quiz', () => {
+    const tagged = {
+      ...good,
+      lesson: {
+        ...good.lesson,
+        questions: [
+          { ...good.lesson.questions[0], skill: '  Asking questions ' },
+          { id: 'q2', text: 'Another?', options: ['a', 'b'], correct_index: 1, explanation: 'b' },
+        ],
+      },
+    };
+    const { value } = parseLessonImport(JSON.stringify(tagged));
+    expect(value?.skills).toEqual({ q1: 'Asking questions' });
+    expect(value?.questions[0]).not.toHaveProperty('skill');
+  });
+  it('treats files with no skills as before', () => {
+    expect(parseLessonImport(JSON.stringify(good)).value?.skills).toEqual({});
+  });
   it('refuses an empty lesson', () => {
     const empty = { ...good, lesson: { questions: [], written_prompts: [] } };
     expect(parseLessonImport(JSON.stringify(empty)).errors.join(' ')).toMatch(/no questions or written prompts/);
