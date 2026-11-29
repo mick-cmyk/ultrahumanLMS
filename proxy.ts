@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
+import { SEEN_COOKIE, idleState } from '@/lib/idle';
 
 // Refreshes the auth session on every request and bounces anyone who isn't
 // logged in to /login. Auth callback routes stay reachable logged-out.
@@ -31,6 +32,7 @@ export async function proxy(request: NextRequest) {
   // it makes sessions randomly drop.
   const {
     data: { user },
+    error: userError,
   } = await supabase.auth.getUser();
 
   const { pathname } = request.nextUrl;
@@ -60,11 +62,46 @@ export async function proxy(request: NextRequest) {
     /^\/register\/[^/]+\/?$/.test(pathname) ||
     pathname === '/api/register';
 
+  // Signed out after 28 days without use (lib/idle.ts). The clock is cleared
+  // whenever someone is logged out, so the next login starts fresh.
+  if (user) {
+    const idle = idleState(request.cookies.get(SEEN_COOKIE)?.value, Date.now());
+    if (idle === 'expired') {
+      await supabase.auth.signOut({ scope: 'local' });
+      const url = request.nextUrl.clone();
+      url.pathname = '/login';
+      url.search = '?error=idle';
+      const out = pathname.startsWith('/api/')
+        ? NextResponse.json({ error: 'You have been logged out. Log in again to carry on.' }, { status: 401 })
+        : NextResponse.redirect(url, 303);
+      // Carry over the cleared session cookies, and any the sign-out missed.
+      response.cookies.getAll().forEach((c) => out.cookies.set(c));
+      request.cookies.getAll().forEach((c) => {
+        if (/^sb-.*-auth-token/.test(c.name)) out.cookies.set(c.name, '', { path: '/', maxAge: 0 });
+      });
+      out.cookies.set(SEEN_COOKIE, '', { path: '/', maxAge: 0 });
+      return out;
+    }
+    if (idle === 'stamp') {
+      response.cookies.set(SEEN_COOKIE, String(Date.now()), {
+        path: '/',
+        httpOnly: true,
+        sameSite: 'lax',
+        secure: request.nextUrl.protocol === 'https:',
+        maxAge: 400 * 24 * 60 * 60,
+      });
+    }
+  } else if (request.cookies.has(SEEN_COOKIE) && userError?.name !== 'AuthRetryableFetchError') {
+    response.cookies.set(SEEN_COOKIE, '', { path: '/', maxAge: 0 });
+  }
+
   if (!user && !isPublic) {
     const url = request.nextUrl.clone();
     url.pathname = '/login';
     url.search = '';
-    return NextResponse.redirect(url);
+    const out = NextResponse.redirect(url);
+    response.cookies.getAll().forEach((c) => out.cookies.set(c));
+    return out;
   }
 
   if (user && pathname.startsWith('/login')) {

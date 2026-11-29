@@ -6,8 +6,9 @@
 //
 // --apply sets: site URL and redirect allow list (APP_URL), sign-ups off
 // (accounts are only made by admins, managers or approved requests), Resend as
-// the mail server, the brand's magic-link email and subject, and 100 login
-// emails an hour.
+// the mail server, the brand's login email (a 6-digit code, 2 hours) and
+// subject, and 100 login emails an hour. It waits until the live site can take
+// a code (/auth/code-ready), so deploy first.
 //
 // Needs in .env.local: NEXT_PUBLIC_SUPABASE_URL, APP_URL, NEXT_PUBLIC_BRAND,
 // RESEND_API_KEY, EMAIL_FROM and SUPABASE_ACCESS_TOKEN (a personal access
@@ -28,7 +29,7 @@ const headers = { Authorization: `Bearer ${env.SUPABASE_ACCESS_TOKEN}`, 'Content
 const hide = (s: string) => (env.RESEND_API_KEY ? s.split(env.RESEND_API_KEY).join('<hidden>') : s);
 
 const SHOW = ['site_url', 'uri_allow_list', 'disable_signup', 'smtp_host', 'smtp_port', 'smtp_user',
-  'smtp_admin_email', 'smtp_sender_name', 'mailer_subjects_magic_link', 'rate_limit_email_sent'];
+  'smtp_admin_email', 'smtp_sender_name', 'mailer_subjects_magic_link', 'mailer_otp_length', 'mailer_otp_exp', 'rate_limit_email_sent'];
 
 async function show() {
   const res = await fetch(api, { headers });
@@ -48,6 +49,13 @@ async function apply() {
   if (!from) die('EMAIL_FROM in .env.local must look like: Name <address@your-domain>');
   if (!env.RESEND_API_KEY) die('Add RESEND_API_KEY to .env.local.');
 
+  // Never email codes before the live site has a box to type them in.
+  const ready = await fetch(`${appUrl}/auth/code-ready`, { redirect: 'manual' }).catch(() => null);
+  if (!ready || ready.status !== 200 || (await ready.text()) !== 'login-code') {
+    console.log(`\nNOT CHANGED: ${appUrl} can't take login codes yet. Deploy the site first, then run:\n  npm run auth:setup -- --apply\n`);
+    return;
+  }
+
   // The brand's email template, generated fresh, then the tracked files put
   // back so this folder stays clean for updates.
   const build = spawnSync(`npx tsx scripts/brand-build.ts --brand ${brand.id}`, { shell: true, encoding: 'utf8' });
@@ -66,7 +74,9 @@ async function apply() {
     smtp_admin_email: from[2],
     smtp_sender_name: from[1],
     rate_limit_email_sent: 100,
-    mailer_subjects_magic_link: `Your ${brand.name} login link`,
+    mailer_subjects_magic_link: `Your ${brand.name} login code`,
+    mailer_otp_length: 6,
+    mailer_otp_exp: 7200,
     mailer_templates_magic_link_content: template,
   };
   const res = await fetch(api, { method: 'PATCH', headers, body: JSON.stringify(body) });

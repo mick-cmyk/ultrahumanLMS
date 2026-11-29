@@ -34,7 +34,10 @@ function magicLinkSubject(): string | null {
   }
 }
 
-function template(name: string, logoUrl: string | null, link: string, accent: string, onAccent: string, signoff: string) {
+// The login email carries a code and never a one-tap login link: company email
+// scanners open every link, which would use it up, and the code with it (they
+// share one token). The only link is the plain login page.
+function template(name: string, logoUrl: string | null, accent: string, signoff: string) {
   // The brand logo is a square mark, so the name sits beside it (a table, for mail clients).
   const nameSpan = `<span style="font-size:15px;font-weight:bold;letter-spacing:.04em;color:${INK}">${esc(name)}</span>`;
   const header = logoUrl
@@ -52,21 +55,17 @@ function template(name: string, logoUrl: string | null, link: string, accent: st
               font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">
   <tr><td style="padding:22px 28px;border-bottom:3px solid ${accent}">${header}</td></tr>
   <tr><td style="padding:28px">
-    <h1 style="margin:0 0 18px;font-size:22px;color:${INK}">Your login link</h1>
+    <h1 style="margin:0 0 18px;font-size:22px;color:${INK}">Your login code</h1>
     <p style="margin:0 0 16px;font-size:16px;line-height:1.55;color:${INK}">
-      Tap the button to log in to ${esc(name)}. No password needed.
+      Type this code on the ${esc(name)} login page. No password needed.
     </p>
-    <table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 24px">
-      <tr><td style="border-radius:6px;background:${accent}">
-        <a href="${link}"
-           style="display:inline-block;padding:14px 28px;font-size:16px;font-weight:bold;color:${onAccent};text-decoration:none">
-          Log in
-        </a>
-      </td></tr>
-    </table>
+    <p style="margin:8px 0 24px;padding:16px;background:${CREAM};border-radius:6px;text-align:center;font-size:34px;font-weight:bold;letter-spacing:.18em;color:${INK}">{{ .Token }}</p>
+    <p style="margin:0 0 16px;font-size:14px;line-height:1.5;color:${INK}">
+      Closed the page? Go to <a href="{{ .SiteURL }}/login" style="color:${INK}">{{ .SiteURL }}/login</a> and choose &quot;I already have a code&quot;.
+    </p>
     <p style="margin:0;font-size:13px;line-height:1.5;color:${SLATE}">
-      Open it on the device you want to use. It works once and expires in an hour.
-      If you didn't ask for it, you can ignore this email.
+      The code works once and expires in 2 hours. A newer email replaces it. Don't share it with anyone:
+      we will never ask you for it. If you didn't ask for it, you can ignore this email.
     </p>
   </td></tr>
   <tr><td style="padding:18px 28px;background:${CREAM};font-size:12px;line-height:1.5;color:${SLATE}">
@@ -110,22 +109,14 @@ async function main() {
   const sign = `${brand.voice.emailSignoff}`;
   const dir = join(process.cwd(), 'supabase', 'templates');
   mkdirSync(dir, { recursive: true });
-  // Local dev (supabase start) builds the link itself; hosted passes ConfirmationURL.
-  writeFileSync(
-    join(dir, 'magic_link.html'),
-    template(brand.name, brand.logoUrl, '{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=magiclink', t.brand, t.brandFg, sign)
-  );
-  writeFileSync(
-    join(dir, 'magic_link_hosted.html'),
-    template(brand.name, brand.logoUrl, '{{ .ConfirmationURL }}', t.brand, t.brandFg, sign)
-  );
+  const html = template(brand.name, brand.logoUrl, t.brand, sign);
+  for (const f of ['magic_link.html', 'magic_link_hosted.html']) writeFileSync(join(dir, f), html);
 
   console.log(`\nBrand: ${brand.id} (${brand.name}), primary ${brand.primaryColor}`);
-  console.log(`Text on the button: ${t.brandFg}`);
   console.log('\nWrote supabase/templates/magic_link.html and magic_link_hosted.html');
   console.log('\nFor a hosted Supabase project, paste magic_link_hosted.html into');
   console.log('Authentication, Email Templates, Magic link, and set the subject to:');
-  console.log(`  ${magicLinkSubject() ?? `Your ${brand.name} login link`}\n`);
+  console.log(`  ${magicLinkSubject() ?? `Your ${brand.name} login code`}\n`);
 }
 
 main().catch((e) => die(String(e)));

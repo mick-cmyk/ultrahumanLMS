@@ -126,7 +126,7 @@ Then `npm install` in that folder, create `.env.local` (below) and copy
    ```powershell
    npm run email:setup
    ```
-5. Send yourself a login link from the live site. When it arrives and works,
+5. Send yourself a login code from the live site. When it arrives and works,
    switch the scheduled emails on:
    ```powershell
    npm run email:setup -- --live

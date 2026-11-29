@@ -232,10 +232,10 @@ max_frequency = "1s"
 # Number of characters used in the email OTP.
 otp_length = 6
 # Number of seconds before the email OTP expires (defaults to 1 hour).
-otp_expiry = 3600
+otp_expiry = 7200
 
-# Magic link email carries a token_hash so login works in any browser on any
-# device (no PKCE same-browser requirement). Verified by /auth/confirm.
+# The login email carries a 6-digit code, typed on the login page. No one-tap
+# link: email scanners would use it up, and the code with it.
 [auth.email.template.magic_link]
 subject = "Your LMS Demo by Octolab"
 content_path = "./supabase/templates/magic_link.html"

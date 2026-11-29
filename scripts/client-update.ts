@@ -66,7 +66,7 @@ async function main() {
   // ---------------------------------------------------------- code
   const lockChanged = changed('package-lock.json');
   const functionsChanged = changed('supabase/functions');
-  const emailLookChanged = changed(`brands scripts/brand-build.ts`);
+  const emailLookChanged = changed(`brands scripts/brand-build.ts scripts/auth-setup.ts`);
   run(`git -c advice.detachedHead=false checkout -q ${version}`, `Switch this folder to ${version}`);
   if (lockChanged) run('npm ci', 'Install packages (they changed in this version)');
   run('npm run -s typecheck', 'Type check');
@@ -89,12 +89,14 @@ async function main() {
     // Also gives the functions this site's new-style secret key, if .env.local has one.
     run('npm run -s functions:key', 'Redeploy the email functions (they changed)');
   }
-  if (emailLookChanged) run('npm run -s auth:setup -- --apply', 'Update the sign-in email (brand or template changed)');
 
   // ---------------------------------------------------------- site
   run('npx vercel deploy --prod --yes', `Deploy ${appUrl}`);
   const res = await fetch(`${appUrl}/login`).catch(() => null);
   if (!res || res.status !== 200) die(`Deployed, but ${appUrl}/login answered ${res?.status ?? 'nothing'}. Check it now.`);
+
+  // After the site, so a login email never offers something the site can't take.
+  if (emailLookChanged) run('npm run -s auth:setup -- --apply', 'Update the sign-in email (brand or template changed)');
 
   appendFileSync('releases.log', `${new Date().toISOString()}  ${from} -> ${version}  ${appUrl}\n`);
   console.log(`\nDone. ${appUrl} is on ${version}.\n`);
