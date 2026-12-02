@@ -142,6 +142,7 @@ export default async function RootLayout({
           '--brand-soft-light': tokens.brandSoft,
           '--brand-ink-dark': tokens.brandInkDark,
           '--brand-soft-dark': tokens.brandSoftDark,
+          '--brand-glow': tokens.brandGlow,
         } as React.CSSProperties
       }
     >

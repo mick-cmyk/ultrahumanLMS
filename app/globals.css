@@ -114,3 +114,23 @@
   outline: 2px solid var(--brand-ink);
   outline-offset: 2px;
 }
+
+/* Skill HUD (components/skill-hud.tsx). */
+@keyframes hud-spin { to { transform: rotate(360deg); } }
+@keyframes hud-scan { from { transform: translateY(-4rem); } to { transform: translateY(40rem); } }
+@keyframes hud-pulse { 50% { opacity: 0.45; } }
+@keyframes hud-blink { 50% { opacity: 0.25; } }
+@keyframes hud-grow { from { transform: scale(0); opacity: 0; } }
+@keyframes hud-arc { from { stroke-dashoffset: var(--hud-len); } }
+.hud-spin { animation: hud-spin 24s linear infinite; }
+.hud-spin-rev { animation: hud-spin 40s linear infinite reverse; }
+.hud-spin-fast { animation: hud-spin 6s linear infinite; }
+.hud-scan { animation: hud-scan 5s linear infinite; }
+.hud-pulse { animation: hud-pulse 3s ease-in-out infinite; }
+.hud-blink { animation: hud-blink 1.4s steps(2, start) infinite; }
+.hud-grow { animation: hud-grow 1.1s cubic-bezier(.2,.8,.2,1) both; }
+.hud-arc { animation: hud-arc 1.4s cubic-bezier(.2,.8,.2,1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .hud-spin, .hud-spin-rev, .hud-spin-fast, .hud-scan, .hud-pulse, .hud-blink, .hud-grow, .hud-arc { animation: none; }
+  .hud-scan { display: none; }
+}

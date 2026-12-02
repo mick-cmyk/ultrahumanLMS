@@ -63,6 +63,32 @@ export function lightInkFor(hex: string, bg: string = DARK_SURFACE, min = 4.5): 
   return out;
 }
 
+// A bright version of the brand's own hue for glowing displays (the skill HUD):
+// saturation at least 75%, lightness 62%, then lifted until it reads on the
+// HUD's near-black panel. A grey brand stays grey rather than picking up a
+// hue that was never there.
+export const HUD_PANEL = '#0b0e13';
+export function glowFor(hex: string): string {
+  const [r, g, b] = parse(hex).map((v) => v / 255);
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  const d = max - min;
+  const sat = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+  if (sat < 0.08) return lightInkFor(hex, HUD_PANEL);
+  const h = max === r ? ((g - b) / d + (g < b ? 6 : 0)) / 6 : max === g ? ((b - r) / d + 2) / 6 : ((r - g) / d + 4) / 6;
+  const S = Math.max(sat, 0.75);
+  const L = 0.62;
+  const q = L < 0.5 ? L * (1 + S) : L + S - L * S;
+  const p = 2 * L - q;
+  const ch = (t: number) => {
+    const u = t < 0 ? t + 1 : t > 1 ? t - 1 : t;
+    const v = u < 1 / 6 ? p + (q - p) * 6 * u : u < 1 / 2 ? q : u < 2 / 3 ? p + (q - p) * (2 / 3 - u) * 6 : p;
+    return Math.round(v * 255);
+  };
+  return lightInkFor(toHex([ch(h + 1 / 3), ch(h), ch(h - 1 / 3)]), HUD_PANEL);
+}
+
 export type BrandTokens = {
   /** Fills: buttons, bars, the header accent. */
   brand: string;
@@ -76,6 +102,8 @@ export type BrandTokens = {
   brandInkDark: string;
   /** brandSoft for dark mode: a deep tint instead of a pale one. */
   brandSoftDark: string;
+  /** A bright, saturated version of the brand hue for glowing displays. */
+  brandGlow: string;
 };
 
 export function deriveTokens(primary: string): BrandTokens {
@@ -86,5 +114,6 @@ export function deriveTokens(primary: string): BrandTokens {
     brandSoft: mix(primary, WHITE, 0.92),
     brandInkDark: lightInkFor(primary),
     brandSoftDark: mix(primary, DARK_SURFACE, 0.82),
+    brandGlow: glowFor(primary),
   };
 }

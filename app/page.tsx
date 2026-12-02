@@ -255,8 +255,10 @@ export default async function HomePage() {
         </div>
       )}
 
-      {/* Mastery: only once the site has a skill list. */}
+      {/* Mastery: once the site has a skill list. Before that, admins get a
+          labelled preview with sample levels; staff see nothing. */}
       {myCourses.length > 0 && (skillCount ?? 0) > 0 && mastery && <MasteryCard data={mastery as MyMastery} />}
+      {(skillCount ?? 0) === 0 && profile.role === 'admin' && <MasteryCard preview />}
 
       {latest.length > 0 && (
         <section className="space-y-3" aria-labelledby="latest-heading">

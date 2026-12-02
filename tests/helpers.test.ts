@@ -54,3 +54,14 @@ describe('contentTypeFor', () => {
     expect(contentTypeFor('mystery.bin')).toBe('application/octet-stream');
   });
 });
+
+describe('glowFor', () => {
+  it('is bright, readable on the HUD panel, and keeps grey brands grey', async () => {
+    const { glowFor, HUD_PANEL } = await import('@/brands/colour');
+    for (const c of ['#041E50', '#ED4E05', '#112BAF', '#000000', '#7a7a7a', '#ffff00']) {
+      expect(contrast(glowFor(c), HUD_PANEL)).toBeGreaterThanOrEqual(4.5);
+    }
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(glowFor('#333333').slice(i, i + 2), 16));
+    expect(Math.max(r, g, b) - Math.min(r, g, b)).toBeLessThan(6);
+  });
+});
