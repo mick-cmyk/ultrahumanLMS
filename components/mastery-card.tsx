@@ -34,7 +34,7 @@ export function MasteryCard({ data, preview = false }: { data?: MyMastery; previ
   const drillsLeft = Math.max(0, PER_DAY - shown.drills_today);
 
   return (
-    <section className="space-y-4 rounded-xl border border-gray-200 p-5" aria-labelledby="mastery-heading">
+    <section className="space-y-3 rounded-xl border border-gray-200 p-4" aria-labelledby="mastery-heading">
       <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-brand-ink">
         <span aria-hidden="true" className="h-px w-5 bg-current" />
         <span id="mastery-heading">My skills</span>
@@ -58,15 +58,15 @@ export function MasteryCard({ data, preview = false }: { data?: MyMastery; previ
       ) : (
         <>
           <SkillHud overall={levelOf(shown.overall)} skills={skills} sample={preview} />
-          <p className="text-sm text-gray-600">{LEVEL_HELP}</p>
+          <p className="text-xs text-gray-500">{LEVEL_HELP}</p>
         </>
       )}
 
       {preview ? null : drillsLeft > 0 ? (
-        <Link href="/drill" className="block rounded-xl bg-brand px-5 py-4 text-center text-brand-fg shadow-sm hover:opacity-90">
-          <span className="block text-xs font-semibold uppercase tracking-[0.14em] opacity-80">Ready now</span>
-          <span className="block text-lg font-semibold">
-            Start a 60-second drill <span aria-hidden="true">&rarr;</span>
+        <Link href="/drill" className="flex items-center justify-between gap-3 rounded-lg bg-brand px-4 py-3 text-brand-fg shadow-sm hover:opacity-90">
+          <span className="font-semibold">Start a 60-second drill</span>
+          <span className="text-xs font-semibold uppercase tracking-[0.14em] opacity-80">
+            Ready now <span aria-hidden="true">&rarr;</span>
           </span>
         </Link>
       ) : (

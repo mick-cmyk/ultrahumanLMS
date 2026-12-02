@@ -4,7 +4,8 @@ import { LEVELS, type Level } from '@/lib/mastery';
 // overall level, a radar of every skill, and a readout of each one. Levels
 // only, never percentages (staff see levels; managers get numbers in reports).
 //
-// The panel is always dark, like a visor, in both themes. Its glow is the
+// The panel is a deep shade of the brand colour, dark like a visor in both
+// themes. Its glow is the
 // brand's own hue made bright (--brand-glow, brands/colour.ts), so each site
 // lights it in its own colour. Amber for fading is a status colour, the same on every site.
 // Motion lives in globals.css (.hud-*) and stops for prefers-reduced-motion.
@@ -18,7 +19,7 @@ function Reactor({ level }: { level: Level }) {
   const r = 52;
   const c = 2 * Math.PI * r;
   return (
-    <svg viewBox="0 0 160 160" className="h-40 w-40 shrink-0" aria-hidden="true">
+    <svg viewBox="0 0 160 160" className="h-28 w-28 shrink-0" aria-hidden="true">
       <defs>
         <filter id="hud-glow" x="-50%" y="-50%" width="200%" height="200%">
           <feGaussianBlur stdDeviation="2.4" result="b" />
@@ -63,7 +64,7 @@ function Reactor({ level }: { level: Level }) {
         style={{ '--hud-len': `${c}` } as React.CSSProperties}
       />
       {[0, 1, 2, 3].map((q) => (
-        <line key={q} x1="80" y1="22" x2="80" y2="33" transform={`rotate(${q * 90} 80 80)`} stroke="#0b0e13" strokeWidth="3" />
+        <line key={q} x1="80" y1="22" x2="80" y2="33" transform={`rotate(${q * 90} 80 80)`} stroke="var(--hud-bg)" strokeWidth="3" />
       ))}
       <circle cx="80" cy="80" r="36" fill="var(--hud)" fillOpacity="0.08" stroke="var(--hud)" strokeOpacity="0.5" className="hud-pulse" />
       <text x="80" y="76" textAnchor="middle" className="fill-[#e6edf3] font-mono text-[9px] tracking-[0.2em]">
@@ -88,7 +89,7 @@ function Radar({ skills }: { skills: HudSkill[] }) {
   // Every skill shows a sliver, so "not enough yet" still has a point.
   const poly = skills.map((s, i) => pt(i, Math.max(0.08, LEVELS[s.level].step / 4)).join(',')).join(' ');
   return (
-    <svg viewBox="-80 -6 520 268" className="w-full max-w-lg" aria-hidden="true">
+    <svg viewBox="-80 -6 520 268" className="hidden w-full max-w-[300px] sm:block" aria-hidden="true">
       {[1, 2, 3, 4].map((ring) => (
         <polygon
           key={ring}
@@ -129,17 +130,22 @@ export function SkillHud({ overall, skills, sample = false }: { overall: Level; 
   const fading = skills.filter((s) => s.fading).length;
   return (
     <div
-      className="relative overflow-hidden rounded-xl border border-[color-mix(in_srgb,var(--hud)_45%,transparent)] bg-[#0b0e13] p-4 text-[#e6edf3] shadow-[0_0_40px_-12px_var(--hud)] sm:p-5"
-      style={{ '--hud': 'var(--brand-glow, var(--brand-ink-dark))' } as React.CSSProperties}
+      className="relative overflow-hidden rounded-xl border border-[color-mix(in_srgb,var(--hud)_45%,transparent)] bg-[var(--hud-bg)] px-4 py-3 text-[#e6edf3] shadow-[0_0_32px_-14px_var(--hud)]"
+      style={
+        {
+          '--hud': 'var(--brand-glow, var(--brand-ink-dark))',
+          '--hud-bg': 'color-mix(in srgb, var(--brand) 26%, #05070a)',
+        } as React.CSSProperties
+      }
     >
       {/* Dot grid and a scan line, for the visor feel. */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-[0.18] [background-image:radial-gradient(var(--hud)_1px,transparent_1px)] [background-size:16px_16px]" />
-      <div aria-hidden="true" className="hud-scan pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-transparent via-[color-mix(in_srgb,var(--hud)_18%,transparent)] to-transparent" />
-      {['left-2 top-2 border-l-2 border-t-2', 'right-2 top-2 border-r-2 border-t-2', 'bottom-2 left-2 border-b-2 border-l-2', 'bottom-2 right-2 border-b-2 border-r-2'].map((c) => (
-        <span key={c} aria-hidden="true" className={`pointer-events-none absolute h-4 w-4 border-[var(--hud)] ${c}`} />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-[0.16] [background-image:radial-gradient(var(--hud)_1px,transparent_1px)] [background-size:14px_14px]" />
+      <div aria-hidden="true" className="hud-scan pointer-events-none absolute inset-x-0 top-0 h-12 bg-gradient-to-b from-transparent via-[color-mix(in_srgb,var(--hud)_16%,transparent)] to-transparent" />
+      {['left-1.5 top-1.5 border-l-2 border-t-2', 'right-1.5 top-1.5 border-r-2 border-t-2', 'bottom-1.5 left-1.5 border-b-2 border-l-2', 'bottom-1.5 right-1.5 border-b-2 border-r-2'].map((c) => (
+        <span key={c} aria-hidden="true" className={`pointer-events-none absolute h-3 w-3 border-[var(--hud)] ${c}`} />
       ))}
 
-      <div className="relative flex items-center justify-between gap-3 font-mono text-[10px] uppercase tracking-[0.2em] text-[#9fb0c0]">
+      <div className="relative flex items-center justify-between gap-3 font-mono text-[9.5px] uppercase tracking-[0.2em] text-[#aab7c4]">
         <span>
           Skills <span className="text-[var(--hud)]">{'//'}</span> {sample ? 'sample data' : 'live'}
         </span>
@@ -149,40 +155,46 @@ export function SkillHud({ overall, skills, sample = false }: { overall: Level; 
         </span>
       </div>
 
-      <div className="relative mt-3 flex flex-col items-center gap-2 md:flex-row md:items-center md:gap-6">
+      <div className="relative mt-1 grid items-center gap-x-4 gap-y-2 [grid-template-columns:auto_minmax(0,1fr)] md:[grid-template-columns:auto_minmax(0,0.9fr)_minmax(0,1fr)]">
         <div className="flex flex-col items-center">
           <Reactor level={overall} />
-          <p className="font-mono text-xs uppercase tracking-[0.25em] text-[var(--hud)]">{LEVELS[overall].label}</p>
+          <p className="-mt-1 font-mono text-[10px] uppercase tracking-[0.25em] text-[var(--hud)]">{LEVELS[overall].label}</p>
         </div>
-        {skills.length >= 3 && <Radar skills={skills} />}
-      </div>
-
-      <ul className="relative mt-4 grid gap-x-6 gap-y-2.5 sm:grid-cols-2">
-        {skills.map((s) => {
-          const step = LEVELS[s.level].step;
-          return (
-            <li key={s.id}>
-              <div className="flex items-baseline justify-between gap-3 font-mono text-[11px] uppercase tracking-wider">
-                <span className={s.fading ? 'text-[#f59e0b]' : 'text-[#c9d4df]'}>
-                  {s.name}
-                  {s.fading && <span className="hud-blink"> ▲ fading</span>}
+        {skills.length >= 3 && (
+          <div className="hidden justify-center md:flex">
+            <Radar skills={skills} />
+          </div>
+        )}
+        <ul className="space-y-1.5">
+          {skills.map((s) => {
+            const step = LEVELS[s.level].step;
+            return (
+              <li key={s.id}>
+                <div className="flex items-baseline justify-between gap-2 font-mono text-[10px] uppercase tracking-wider">
+                  <span className={`truncate ${s.fading ? 'text-[#f59e0b]' : 'text-[#d3dce5]'}`}>
+                    {s.name}
+                    {s.fading && <span className="hud-blink"> ▲</span>}
+                  </span>
+                  <span className="shrink-0 text-[#aab7c4]">{LEVELS[s.level].label}</span>
+                </div>
+                <span className="mt-0.5 flex gap-1" aria-hidden="true">
+                  {[1, 2, 3, 4].map((i) => (
+                    <span
+                      key={i}
+                      className={`h-1 flex-1 skew-x-[-20deg] ${
+                        i <= step ? (s.fading ? 'bg-[#f59e0b]' : 'bg-[var(--hud)] shadow-[0_0_5px_var(--hud)]') : 'bg-white/10'
+                      }`}
+                    />
+                  ))}
                 </span>
-                <span className="shrink-0 text-[#9fb0c0]">{LEVELS[s.level].label}</span>
-              </div>
-              <span className="mt-1 flex gap-1" aria-hidden="true">
-                {[1, 2, 3, 4].map((i) => (
-                  <span
-                    key={i}
-                    className={`h-1.5 flex-1 skew-x-[-20deg] ${
-                      i <= step ? (s.fading ? 'bg-[#f59e0b]' : 'bg-[var(--hud)] shadow-[0_0_6px_var(--hud)]') : 'bg-[#1c232d]'
-                    }`}
-                  />
-                ))}
-              </span>
-            </li>
-          );
-        })}
-      </ul>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+      {fading > 0 && (
+        <p className="relative mt-2 font-mono text-[9.5px] uppercase tracking-[0.15em] text-[#f59e0b]">▲ Fading: answer a few questions on it soon</p>
+      )}
     </div>
   );
 }
