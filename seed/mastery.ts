@@ -7,7 +7,8 @@
 //
 // Refuses unless the database is in demo mode. Safe to run again: skills and
 // tags are matched by name; answer history is only added for people who have
-// none yet. The answers belong to demo users, so `npm run seed:purge` removes
+// none yet, and quick check history only for rounds already finished (never
+// the open one, where it would stand in for the person's own first answers). The answers belong to demo users, so `npm run seed:purge` removes
 // them with the users.
 
 import { adminClient, die, getEnvironment, must } from '../scripts/db';
@@ -77,7 +78,7 @@ async function main() {
     'Reading progress'
   )) as { user_id: string; lesson_id: string; watched_at: string | null; quiz_passed_at: string | null; users: unknown }[];
   const already = new Set(
-    ((await must(db.from('quiz_answers').select('user_id'), 'Reading answers')) as { user_id: string }[]).map((r) => r.user_id)
+    ((await must(db.from('quiz_answers').select('user_id').range(0, 49999), 'Reading answers')) as { user_id: string }[]).map((r) => r.user_id)
   );
 
   const quizRows: Record<string, unknown>[] = [];
@@ -126,10 +127,13 @@ async function main() {
       db.from('retests').select('id, attempts').eq('user_id', r.user_id).eq('module_id', r.module_id).maybeSingle(),
       'Reading a quick check'
     )) as { id: string; attempts: number } | null;
-    if (!retest) continue;
+    // Only rounds that have already finished. Answers stored against the round
+    // that is still open would count as that person's first answers when they
+    // take it (the first answer stands), so never touch it.
+    if (!retest || retest.attempts === 0) continue;
     await must(
       db.from('retest_answers').upsert(
-        r.answers.map((a) => ({ retest_id: retest.id, attempt: Math.max(0, retest.attempts - 1), ...a, answered_at: r.when })),
+        r.answers.map((a) => ({ retest_id: retest.id, attempt: retest.attempts - 1, ...a, answered_at: r.when })),
         { onConflict: 'retest_id,attempt,question_id', ignoreDuplicates: true }
       ),
       'Adding quick check answers'
