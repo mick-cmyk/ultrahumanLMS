@@ -7,7 +7,8 @@
 // --apply sets: site URL and redirect allow list (APP_URL), sign-ups off
 // (accounts are only made by admins, managers or approved requests), Resend as
 // the mail server, the brand's login email (a 6-digit code, 2 hours) and
-// subject, and 100 login emails an hour. It waits until the live site can take
+// subject, 100 login emails an hour, and Sign in with Microsoft (on and locked
+// to the supplier's directory only when the brand switches it on). It waits until the live site can take
 // a code (/auth/code-ready), so deploy first.
 //
 // Needs in .env.local: NEXT_PUBLIC_SUPABASE_URL, APP_URL, NEXT_PUBLIC_BRAND,
@@ -19,6 +20,7 @@ import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { getBrand } from '../brands';
 import { die, parseArgs } from './db';
+import { azureSettings } from '../lib/microsoft';
 
 const env = process.env;
 const ref = env.NEXT_PUBLIC_SUPABASE_URL?.match(/^https:\/\/([a-z0-9]+)\.supabase\.co/)?.[1];
@@ -26,10 +28,11 @@ if (!ref) die('NEXT_PUBLIC_SUPABASE_URL in .env.local must look like https://<re
 if (!env.SUPABASE_ACCESS_TOKEN) die('Add SUPABASE_ACCESS_TOKEN to .env.local (see docs/NEW-CLIENT.md).');
 const api = `https://api.supabase.com/v1/projects/${ref}/config/auth`;
 const headers = { Authorization: `Bearer ${env.SUPABASE_ACCESS_TOKEN}`, 'Content-Type': 'application/json' };
-const hide = (s: string) => (env.RESEND_API_KEY ? s.split(env.RESEND_API_KEY).join('<hidden>') : s);
+const hide = (s: string) =>
+  [env.RESEND_API_KEY, env.MICROSOFT_CLIENT_SECRET].reduce<string>((out, secret) => (secret ? out.split(secret).join("<hidden>") : out), s);
 
 const SHOW = ['site_url', 'uri_allow_list', 'disable_signup', 'smtp_host', 'smtp_port', 'smtp_user',
-  'smtp_admin_email', 'smtp_sender_name', 'mailer_subjects_magic_link', 'mailer_otp_length', 'mailer_otp_exp', 'rate_limit_email_sent'];
+  'smtp_admin_email', 'smtp_sender_name', 'mailer_subjects_magic_link', 'mailer_otp_length', 'mailer_otp_exp', 'rate_limit_email_sent', 'external_azure_enabled', 'external_azure_url'];
 
 async function show() {
   const res = await fetch(api, { headers });
@@ -63,6 +66,11 @@ async function apply() {
   const template = readFileSync(join(process.cwd(), 'supabase', 'templates', 'magic_link_hosted.html'), 'utf8');
   spawnSync('git checkout -- supabase/templates', { shell: true });
 
+  // Sign in with Microsoft: on, and locked to the supplier's directory, only
+  // for a brand that switches it on; otherwise always off.
+  const azure = azureSettings(brand, env);
+  if (!azure.ok) die(azure.problem);
+
   const body = {
     site_url: appUrl,
     uri_allow_list: `${appUrl}/**`,
@@ -78,6 +86,7 @@ async function apply() {
     mailer_otp_length: 6,
     mailer_otp_exp: 7200,
     mailer_templates_magic_link_content: template,
+    ...azure.settings,
   };
   const res = await fetch(api, { method: 'PATCH', headers, body: JSON.stringify(body) });
   if (!res.ok) die(`Could not save the settings (${res.status}): ${hide(await res.text())}`);

@@ -5,6 +5,7 @@ import { useState, useEffect, useRef, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
+import { microsoftLabel } from '@/lib/microsoft';
 
 const brand = getBrand();
 
@@ -119,6 +120,19 @@ function Form({ autoFocus = false, variant = 'page', signupOpen = false }: Props
       setCodeError('Could not check that code. Check your connection and try again.');
     } finally {
       setCodeBusy(false);
+    }
+  }
+
+  // Head office staff at a supplier that uses Microsoft 365 (brand setting).
+  async function signInWithMicrosoft() {
+    setStatus('sending');
+    const { error } = await createClient().auth.signInWithOAuth({
+      provider: 'azure',
+      options: { scopes: 'email', redirectTo: `${window.location.origin}/auth/callback?via=microsoft` },
+    });
+    if (error) {
+      setStatus('error');
+      setErrorMessage('Could not open Microsoft sign-in. Try again, or use your email instead.');
     }
   }
 
@@ -253,7 +267,19 @@ function Form({ autoFocus = false, variant = 'page', signupOpen = false }: Props
         </Heading>
         <p className="text-gray-600">Enter your work email and we&apos;ll send you a login code.</p>
       </div>
-      {linkError && (
+      {linkError === 'microsoft' && (
+        <div role="alert" className="space-y-2 rounded bg-amber-50 p-3 text-sm text-amber-800">
+          <p>
+            That Microsoft account isn&apos;t set up here. Use the email you were added with, or ask your manager.
+          </p>
+          {signupOpen && (
+            <Link href="/register" className="inline-block font-medium underline">
+              Ask for access
+            </Link>
+          )}
+        </div>
+      )}
+      {linkError && linkError !== 'microsoft' && (
         <p className="rounded bg-amber-50 p-3 text-sm text-amber-800">
           {linkError === 'idle'
             ? 'You were logged out because you had not been here for 28 days. Enter your email to log in again.'
@@ -293,6 +319,31 @@ function Form({ autoFocus = false, variant = 'page', signupOpen = false }: Props
       >
         I already have a code
       </button>
+      {brand.microsoftLogin?.enabled && (
+        <div className="space-y-3">
+          <p className="flex items-center gap-3 text-xs text-gray-500" aria-hidden="true">
+            <span className="h-px flex-1 bg-gray-200" />
+            or
+            <span className="h-px flex-1 bg-gray-200" />
+          </p>
+          <button
+            type="button"
+            onClick={signInWithMicrosoft}
+            disabled={status === 'sending'}
+            className="flex w-full items-center justify-center gap-2.5 rounded border border-gray-300 bg-surface px-4 py-2.5 font-medium hover:bg-gray-50 disabled:opacity-50"
+          >
+            {/* The four-square Microsoft mark, as Microsoft's sign-in button guidelines ask. */}
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 21 21">
+              <rect x="1" y="1" width="9" height="9" fill="#f25022" />
+              <rect x="11" y="1" width="9" height="9" fill="#7fba00" />
+              <rect x="1" y="11" width="9" height="9" fill="#00a4ef" />
+              <rect x="11" y="11" width="9" height="9" fill="#ffb900" />
+            </svg>
+            {microsoftLabel(brand)}
+          </button>
+          <p className="text-xs text-gray-500">For head office staff with a work Microsoft account.</p>
+        </div>
+      )}
       {status === 'unknown' && (
         <div role="alert" className="space-y-3 rounded bg-amber-50 p-3 text-sm text-amber-800">
           {signupOpen ? (

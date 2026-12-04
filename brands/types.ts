@@ -48,6 +48,12 @@ export type BrandConfig = {
     logoDarkUrl?: string;
   };
   supportEmail: string | null;
+  /**
+   * Sign in with Microsoft for the supplier's own staff (lib/microsoft.ts).
+   * Off when absent. Needs MICROSOFT_CLIENT_ID, MICROSOFT_CLIENT_SECRET and
+   * MICROSOFT_TENANT_ID in the client's .env.local, applied by auth:setup.
+   */
+  microsoftLogin?: { enabled: boolean; buttonLabel?: string };
   links: { website?: string; help?: string; privacy?: string; terms?: string };
   voice: {
     /** What the delayed re-test is called to staff, lower case: "quick check". */

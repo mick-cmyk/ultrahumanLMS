@@ -145,6 +145,40 @@ Then `npm install` in that folder, create `.env.local` (below) and copy
    `npm run vercel:env` and redeploy. Videos play only on the real site
    address (a 403 on your own computer is expected).
 
+## 7b. Sign in with Microsoft (optional)
+
+For a supplier whose head office uses Microsoft 365. Floor staff keep the
+emailed code. Only people already on the People list can get in; a Microsoft
+account that isn't there is refused and no account is made.
+
+1. In Microsoft Entra ID (the supplier's own directory, or a test directory
+   first), register an app: **single tenant**, redirect URI
+   `https://<project-ref>.supabase.co/auth/v1/callback`.
+2. On that app, add the optional **`xms_edov`** claim (Token configuration).
+   Without it Supabase treats Microsoft emails as unverified and won't match
+   them to people already on the People list.
+3. Make a client secret and **write down when it expires** (6 to 24 months).
+   Microsoft sign-in stops working the day it expires; renew it before then.
+4. The supplier's IT admin may need to grant admin consent once.
+5. In the client folder's `.env.local` (never paste these in chat):
+   ```
+   MICROSOFT_CLIENT_ID=the app (client) ID
+   MICROSOFT_CLIENT_SECRET=the secret's value
+   MICROSOFT_TENANT_ID=the directory (tenant) ID
+   ```
+6. Switch it on in the brand file (development folder), then mark a release:
+   `microsoftLogin: { enabled: true }` (optionally `buttonLabel`).
+7. `client:update` applies it through `auth:setup`, locked to that one
+   directory. A brand without it always has Microsoft switched off.
+8. Test with real accounts: someone on the People list gets in with their
+   normal role and can still use the email code; someone in the directory but
+   not on People is refused and no login is created; an account from another
+   directory, or a personal Outlook account, is refused; a deactivated person
+   is refused.
+
+The email has to match exactly: someone added as `jsmith@` who signs in as
+`john.smith@` is refused. Fix the email on the People page.
+
 ## 8. Before handing over
 
 - Log in as the admin. Add the structure and a test person of each role, and
