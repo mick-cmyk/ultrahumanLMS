@@ -176,7 +176,10 @@ export default async function SkillsReportPage({ searchParams }: { searchParams:
                         return (
                           <td key={s.id} className="p-3">
                             {!c ? (
-                              <span className="text-gray-400">–</span>
+                              <span className="text-gray-500">
+                                <span aria-hidden="true">–</span>
+                                <span className="sr-only">No answers yet</span>
+                              </span>
                             ) : level === 'not_enough' ? (
                               <span className="text-xs text-gray-500" title={`${c.answers} answer${c.answers === 1 ? '' : 's'} so far`}>
                                 Not enough yet

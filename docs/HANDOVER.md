@@ -107,7 +107,7 @@ Limits: anyone with the Supabase project's own dashboard or database password ca
 **Code**
 1. **SCORM by hand** (left for later, Mick 5 Dec): import a package on `/import`, preview, assign, take it as a learner; run an exported zip (`npm run scorm:export -- --seed attach-selling`) through SCORM Cloud or Moodle before any customer gets one.
 2. **Before 2027, old-style keys:** the demo's `.env.local` still has the old-style service role key. Create a secret key (Project Settings, API Keys), put it in `.env.local` as `SUPABASE_SERVICE_ROLE_KEY`, run `npm run vercel:env`, redeploy, then `npm run functions:key`. The email functions use `SB_SECRET_KEY` when set and fall back to the old key until then (`supabase/functions/_shared/key.ts`). Ultrahuman is done.
-3. **Captions:** the Bunny player shows a CC button when a video has captions. Add them per video in Bunny (Captions, upload a .vtt or use Bunny's transcription). The demo's sample clips have none.
+3. **Captions (Mick, in Bunny):** add captions per video (upload a .vtt, or Bunny's transcription). To have them on by default for everyone, set it in the library's Player tab; Bunny also has an embed setting (`captions=en`, or `en-auto` for transcribed) but it overrides each viewer's own choice, so it isn't hard-wired into the site. The demo's sample clips have none.
 
 **Ideas, not started:** "Keep me logged in on this device" tick box; "Share to WhatsApp" button for course and message notices; course-aware tutor chatbot.
 
