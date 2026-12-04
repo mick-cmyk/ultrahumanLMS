@@ -1,13 +1,14 @@
-# Handover (updated 21 Nov 2026)
+# Handover (updated 5 Dec 2026)
 
-Status of the v2 rebuild: brand-agnostic training LMS on a single unit tree. Older notes (NARTA, JB Hi-Fi, groups and orgs, the no-login token page, the Kenshu demo) are superseded and live in git history.
+Status of the v2 rebuild: brand-agnostic training LMS on a single unit tree. What was built from 24 Nov to 5 Dec, in one place: `docs/HANDOVER-TO-CHAT-2026-12-05.md`. Older notes (NARTA, JB Hi-Fi, groups and orgs, the no-login token page, the Kenshu demo) are superseded and live in git history.
 
 ## Where things stand
 
-- **Live app:** https://lms.octolab.com.au (Vercel project `kenshu-lms`, Next.js 16.4.6). Public landing page at `/` with a login card; logged-out pages redirect to `/login`. The old `lms.kenshu.com.au` and `kenshu-lms.vercel.app` addresses redirect (308) to it since 25 Nov 2026.
-- **Database:** LMS Demo V1 (`nfghpuwtdokoleobjekq`), Pro org of Supabase login **test@mickrussell.com**. In `demo` mode. All 16 migration records match `supabase/migrations/` (drift repaired 19 Nov; re-check with `scripts/schema-fingerprint.sql`). The MCP `apply_migration` stamps its own version, so renumber the record to the file's version straight after.
+- **Client sites** (each its own folder, database, Vercel project and email domain; updated only by `client:update`): Ultrahuman at https://lms.ultrahumantraining.com (`C:\Users\mick\UltraHuman LMS`) and Electrolux at https://lms.ehptraining.com.au (`C:\Users\mick\Electrolux LMS`), both on v3.4.
+- **Demo app:** https://lms.octolab.com.au, on v3.1 until its access token is added (To do 1) (Vercel project `kenshu-lms`, Next.js 16.4.6). Public landing page at `/` with a login card; logged-out pages redirect to `/login`. The old `lms.kenshu.com.au` and `kenshu-lms.vercel.app` addresses redirect (308) to it since 25 Nov 2026.
+- **Database:** LMS Demo V1 (`nfghpuwtdokoleobjekq`), Pro org of Supabase login **test@mickrussell.com**. In `demo` mode. Has every migration in `supabase/migrations/` (to `20261201000200_drill_fix`), applied with `npx supabase db push` from this folder (drift repaired 19 Nov; re-check with `scripts/schema-fingerprint.sql`). The MCP `apply_migration` stamps its own version, so renumber the record to the file's version straight after.
 - **Brand:** `brands/octolab.ts`. Orange `#ED4E05`, octopus logo at `public/brand/octolab-logo.png` (emails use the absolute `https://lms.octolab.com.au/brand/octolab-logo.png`), support email `support@octolab.com.au` (Mick setting up the mailbox or a catch-all), sender name `LMS Demo by Octolab`. Level labels are general: Head office, Division, State or region, Site or depot, Team.
-- **Email is live.** Resend domain `mail.octolab.com.au`, sender `training@mail.octolab.com.au`. Supabase Auth sends magic links through Resend SMTP with the regenerated hosted template (subject "Your LMS Demo by Octolab"). Edge function secrets and both hourly cron jobs set by `npm run email:setup -- --live`. Details in `docs/EMAIL-SETUP.md`.
+- **Email is live.** Resend domain `mail.octolab.com.au`, sender `training@mail.octolab.com.au`. Supabase Auth sends login emails through Resend SMTP. **Client sites send a 6-digit code** (v3.2, set by `npm run auth:setup -- --apply`); the demo still sends its older one-tap link until To do 1. Edge function secrets and both hourly cron jobs set by `npm run email:setup -- --live`. Details in `docs/EMAIL-SETUP.md`.
 - **Demo addresses are never emailed.** Anything ending `.invalid` is skipped by the edge functions and refused by the login form.
 - **Marketing:** `docs/marketing/octolab-one-pager.html` (plus PDF and PNG), general training wording. Same page published privately on claude.ai: https://claude.ai/artifact/9ihTqxm292VV9Y31zfEVfJ
 
@@ -77,6 +78,13 @@ Migration `20261126000100_messages.sql`, test `v2_messages.test.sql` (69 checks)
 
 Save points are git tags, pushed to the private GitHub copy (github.com/mick-cmyk/lmsdemopartytime, Tags). Numbering: `v2`, then `v2.1`, `v2.2` and so on for each save point, until Mick decides something is Version 3 (`v3`, then `v3.1`...).
 
+- **Not yet in a version** (5 Dec): Sign in with Microsoft (per brand, off by default; `docs/NEW-CLIENT.md` 7b), `seed:mastery` fix, these doc updates.
+- **Version 3.4** (3 Dec): the skills card restyled to match the site.
+- **Version 3.3** (3 Dec): skills heads-up display on the home page; admins on a site with no skills see a labelled sample.
+- **Version 3.2** (30 Nov): mastery (skills, levels, 60-second drills, Skills report; migrations `20261201000100`, `20261201000200`); emailed 6-digit login code instead of a link; logged out after 28 days without use.
+- **Version 3.1** (28 Nov): quiz and quick check one question at a time, marked straight away; first answers kept by the database (`20261130000100`, `20261130000200`).
+- **Version 3.0** (27 Nov): side menu, home page (welcome back, continue learning, quick checks, latest messages), video thumbnails and course covers (`20261129000100`).
+- **Versions 2.2 to 2.7** (24 to 25 Nov): client release flow (`release:mark`, `client:update`), welcome page and Settings, written answers to the manager, instant saves, admin My training, new-style key for email jobs, Electrolux brand.
 - **Version 2.1** (git tag `v2.1`, 24 Nov 2026). Database at migration `20261126000200_developer`. Developer access (the platform developer can't be demoted, deactivated or removed without their approval; `npm run developer:set` on every deployment, enforced by `golive:check`), a Download SCORM button at the top of each course page, and `golive:check` running again.
 - **Version 2** (git tag `v2`, 24 Nov 2026). Live on lms.octolab.com.au; database at migration `20261126000100_messages`. Since the first demo: Bunny videos and the course builder, add a person and self sign-up with approvers, "new course" emails on a send list, portrait video and optional watching, Next-lesson button, People list with Edit panels, SCORM download from the builder, Messages (updates, conversations, store-only lesson discussions), and editing, reordering and adding quiz questions. To look at it again: `git checkout v2` (then `git checkout main` to come back).
 
@@ -88,16 +96,20 @@ Limits: anyone with the Supabase project's own dashboard or database password ca
 
 ## To do
 
-0. **Self sign-up, first real run:** tick yourself as Approver, make a link, sign up on your phone with a second address of your own, check the approver email arrives, approve, check the "you're in" email and log in. Then try once with "Approve automatically" on.
-0. **Bunny settings** in Vercel and `.env.local`, then build one real course end to end with the builder and take it as a learner.
-1. **Videos.** The demo lessons reuse the four old sample clips (narration is about retail add-on selling). Needs real safety footage on Bunny, or neutral placeholders, before showing anyone. Bunny captions need turning on per video; the sample clips have no `<track>`.
-2. **Mick:** send a magic link to his own address on the live site and check it arrives, looks right and isn't in spam.
-3. **Mick:** make sure `support@octolab.com.au` actually receives mail.
-4. **Retire `lms.kenshu.com.au`:** done 25 Nov 2026 (308 redirect to `lms.octolab.com.au`, removed from Supabase redirect URLs). Later, remove the domain from Vercel and its DNS record once nobody uses it.
-5. **SCORM by hand:** (export checked by Mick in an online SCORM viewer, 24 Nov 2026: works. Still to do: the import side.) import a package on `/import` as an admin, preview, assign, take it as a learner, and run an exported zip (`npm run scorm:export -- --seed attach-selling`) through SCORM Cloud or Moodle before any customer gets one.
-6. Brand field still to confirm with Mick: `voice.emailSignoff`.
-6a. **Before 2027, old-style keys:** the demo's `.env.local` still has the old-style service role key. Create a secret key (Project Settings, API Keys), put it in `.env.local` as `SUPABASE_SERVICE_ROLE_KEY`, run `npm run vercel:env`, redeploy, then `npm run functions:key`. The email functions use `SB_SECRET_KEY` when set and fall back to the old key until then (`supabase/functions/_shared/key.ts`).
-7. UltraHuman: new Supabase project (Sydney region) and Vercel project, plus a real `brands/ultrahuman.ts`.
+**Mick (accounts and checks)**
+1. Demo: add `SUPABASE_ACCESS_TOKEN` to this folder's `.env.local` (same scopes as the client tokens), then deploy the demo to the latest version and run `npm run auth:setup -- --apply` to switch its login email to codes.
+2. Electrolux: log in with a real work address and confirm the code email gets through their security, and how fast.
+3. Skill list on each client site (Skill list page), and the `skill` field in the question maker's LMS lesson export (`docs/QUESTION-MAKER-SKILLS.md`).
+4. Microsoft sign-in: a test Microsoft directory and Entra app (`docs/NEW-CLIENT.md` section 7b), then real-account testing.
+5. Ultrahuman and Electrolux: support email, privacy and terms links. Octolab: confirm `support@octolab.com.au` receives mail and `voice.emailSignoff`.
+6. Later: remove lms.kenshu.com.au from Vercel and DNS once nobody uses it.
+
+**Code**
+1. **SCORM by hand** (left for later, Mick 5 Dec): import a package on `/import`, preview, assign, take it as a learner; run an exported zip (`npm run scorm:export -- --seed attach-selling`) through SCORM Cloud or Moodle before any customer gets one.
+2. **Before 2027, old-style keys:** the demo's `.env.local` still has the old-style service role key. Create a secret key (Project Settings, API Keys), put it in `.env.local` as `SUPABASE_SERVICE_ROLE_KEY`, run `npm run vercel:env`, redeploy, then `npm run functions:key`. The email functions use `SB_SECRET_KEY` when set and fall back to the old key until then (`supabase/functions/_shared/key.ts`). Ultrahuman is done.
+3. **Captions:** the Bunny player shows a CC button when a video has captions. Add them per video in Bunny (Captions, upload a .vtt or use Bunny's transcription). The demo's sample clips have none.
+
+**Ideas, not started:** "Keep me logged in on this device" tick box; "Share to WhatsApp" button for course and message notices; course-aware tutor chatbot.
 
 ## SCORM (built 18 Nov 2026)
 
@@ -110,13 +122,15 @@ Limits: anyone with the Supabase project's own dashboard or database password ca
 ## Tests
 
 - `npm test` (Vitest unit tests) and `npm run test:db:local` (all migrations plus every database test in PGlite).
+- Now 12 unit test files (124 tests) and 19 database test files; `release:mark` runs them all, and they must pass before a version is marked.
 - On the live project (19 Nov), each in a rolled-back transaction: core 69/69, learning 84/84, reporting 58/58, rate limit 12/12, SCORM 50/50 (after making the refused-delete test check the refusal, not the error code).
 - No end-to-end browser tests against a real project yet; features have been checked by hand as real roles.
 
 ## Deploying
 
-- App: `npx vercel deploy --prod --yes` (only with Mick's OK).
-- After editing a brand file: `npm run brand:build`, paste `supabase/templates/magic_link_hosted.html` into Supabase (Authentication, Emails, Magic link or OTP), then `npm run email:setup -- --live`.
+- **Demo:** `npx vercel deploy --prod --yes` from this folder (only with Mick's OK); database changes with `npx supabase db push`.
+- **Clients:** never from this folder. Mark a version here (`npm run release:mark -- --version vX.Y`), then run the `client:update` commands it lists in each client folder. It applies database changes, redeploys email functions if they changed, deploys, then updates the login email (`auth:setup`) after the deploy.
+- **After editing a brand file:** `npm run brand:build`, then the next `client:update` applies the login email through `auth:setup` (no pasting into Supabase).
 
 ## Before any brand goes live
 

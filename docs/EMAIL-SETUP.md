@@ -1,12 +1,17 @@
 # Email setup (Resend)
 
-Three kinds of email leave this platform:
+These emails leave the platform:
 
 | Email | Sent by | Through |
 |---|---|---|
-| Magic login link | Supabase Auth | Resend **SMTP** |
-| Re-test + one reminder | `retest-dispatch` edge function (hourly cron, Sydney send window) | Resend **API** |
-| Weekly manager digest | `weekly-digest` edge function (hourly cron, acts Mondays) | Resend **API** |
+| Login code (6 digits, no link) | Supabase Auth | Resend **SMTP** |
+| Quick check + one reminder | `retest-dispatch` edge function (hourly cron, Sydney send window) | Resend **API** |
+| Weekly manager summary | `weekly-digest` edge function (hourly cron, acts Mondays) | Resend **API** |
+| New course, updates and message emails | `course-notify` edge function (every 10 minutes, hourly limit) | Resend **API** |
+| Welcome, sign-up and approval emails | the app (`lib/email.ts`) | Resend **API** |
+
+The login email never carries a one-tap link: company email scanners open
+links and use them up, and the code with them (they share one token).
 
 The brand file (`brands/<brand>.ts`) decides the sender name, logo, colours
 and sign-off. Each deployment has its own Supabase project, Vercel project and
@@ -20,7 +25,7 @@ sending subdomain.
 | Supabase project | LMS Demo V1, `nfghpuwtdokoleobjekq` |
 | Resend domain | `mail.octolab.com.au` (region Tokyo, verified 19 Nov 2026) |
 | Sender | `LMS Demo by Octolab <training@mail.octolab.com.au>` |
-| Magic-link subject | `Your LMS Demo by Octolab` |
+| Login email subject | `Your LMS Demo by Octolab` (the demo still sends the older one-tap link until it gets an access token; client sites send codes) |
 
 ## 1. Resend account and domain (~15 min + DNS wait)
 
@@ -75,32 +80,23 @@ schedules the two hourly jobs. The project comes from
 it again after changing the brand file or `EMAIL_FROM`. Without `--live` the
 functions only log what they would send.
 
-## 4. Magic links through Resend
+## 4. Login emails through Resend
 
-Supabase's built-in mailer is capped at a few emails an hour. Point Auth at
-Resend's SMTP:
+Supabase's built-in mailer is capped at a few emails an hour, so Auth sends
+through Resend's SMTP. One command sets all of it, from the brand file and
+`.env.local` (`RESEND_API_KEY`, `EMAIL_FROM`, `APP_URL` and
+`SUPABASE_ACCESS_TOKEN`; secrets are never printed):
 
-Authentication, Emails, SMTP Settings, enable custom SMTP:
+```powershell
+npm run auth:setup -- --apply
+```
 
-| Field | Value |
-|---|---|
-| Host | `smtp.resend.com` |
-| Port | `465` |
-| Username | `resend` |
-| Password | your Resend API key |
-| Sender email | `training@mail.octolab.com.au` |
-| Sender name | `LMS Demo by Octolab` (the brand's `emailFromName`) |
-
-Then raise **Rate Limits, emails per hour** (e.g. 100).
-
-Templates: run `npm run brand:build`, then paste
-`supabase/templates/magic_link_hosted.html` into Authentication, Emails,
-**Magic link or OTP**, and set the subject it prints (taken from
-`supabase/config.toml`). The hosted project uses the `{{ .ConfirmationURL }}`
-flow, not the local `token_hash` one.
-
-Also set Authentication, URL Configuration: Site URL to the app URL and add
-`https://<app domain>/**` to the redirect URLs.
+It sets the site URL and redirect list, sign-ups off, Resend SMTP, 100 emails
+an hour, the brand's login code email (6 digits, 2 hours) and its subject, and
+Sign in with Microsoft (on only for a brand that switches it on). It waits
+until the live site can take a code (`/auth/code-ready`), so deploy first.
+`npm run auth:setup` on its own shows the current settings. `client:update`
+runs it after the deploy whenever the brand or email template changed.
 
 ## Safety rails already built in
 
