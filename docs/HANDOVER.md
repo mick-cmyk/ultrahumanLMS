@@ -1,12 +1,12 @@
-# Handover (updated 5 Dec 2026)
+# Handover (updated 9 Dec 2026)
 
 Status of the v2 rebuild: brand-agnostic training LMS on a single unit tree. What was built from 24 Nov to 5 Dec, in one place: `docs/HANDOVER-TO-CHAT-2026-12-05.md`. Older notes (NARTA, JB Hi-Fi, groups and orgs, the no-login token page, the Kenshu demo) are superseded and live in git history.
 
 ## Where things stand
 
-- **Client sites** (each its own folder, database, Vercel project and email domain; updated only by `client:update`): Ultrahuman at https://lms.ultrahumantraining.com (`C:\Users\mick\UltraHuman LMS`) and Electrolux at https://lms.ehptraining.com.au (`C:\Users\mick\Electrolux LMS`), both on v3.4.
+- **Client sites** (each its own folder, database, Vercel project and email domain; updated only by `client:update`): Ultrahuman at https://lms.ultrahumantraining.com (`C:\Users\mick\UltraHuman LMS`) and Electrolux at https://lms.ehptraining.com.au (`C:\Users\mick\Electrolux LMS`), on v3.5; v3.6 (quiz practice) reaches them when `client:update -- --version v3.6` is run in each folder.
 - **Demo app:** https://lms.octolab.com.au, on v3.1 until its access token is added (To do 1) (Vercel project `kenshu-lms`, Next.js 16.4.6). Public landing page at `/` with a login card; logged-out pages redirect to `/login`. The old `lms.kenshu.com.au` and `kenshu-lms.vercel.app` addresses redirect (308) to it since 25 Nov 2026.
-- **Database:** LMS Demo V1 (`nfghpuwtdokoleobjekq`), Pro org of Supabase login **test@mickrussell.com**. In `demo` mode. Has every migration in `supabase/migrations/` (to `20261201000200_drill_fix`), applied with `npx supabase db push` from this folder (drift repaired 19 Nov; re-check with `scripts/schema-fingerprint.sql`). The MCP `apply_migration` stamps its own version, so renumber the record to the file's version straight after.
+- **Database:** LMS Demo V1 (`nfghpuwtdokoleobjekq`), Pro org of Supabase login **test@mickrussell.com**. In `demo` mode. Has every migration in `supabase/migrations/` (to `20261209000100_quiz_practice`, applied 9 Dec), applied with `npx supabase db push` from this folder (drift repaired 19 Nov; re-check with `scripts/schema-fingerprint.sql`). The MCP `apply_migration` stamps its own version, so renumber the record to the file's version straight after.
 - **Brand:** `brands/octolab.ts`. Orange `#ED4E05`, octopus logo at `public/brand/octolab-logo.png` (emails use the absolute `https://lms.octolab.com.au/brand/octolab-logo.png`), support email `support@octolab.com.au` (Mick setting up the mailbox or a catch-all), sender name `LMS Demo by Octolab`. Level labels are general: Head office, Division, State or region, Site or depot, Team.
 - **Email is live.** Resend domain `mail.octolab.com.au`, sender `training@mail.octolab.com.au`. Supabase Auth sends login emails through Resend SMTP. **Client sites send a 6-digit code** (v3.2, set by `npm run auth:setup -- --apply`); the demo still sends its older one-tap link until To do 1. Edge function secrets and both hourly cron jobs set by `npm run email:setup -- --live`. Details in `docs/EMAIL-SETUP.md`.
 - **Demo addresses are never emailed.** Anything ending `.invalid` is skipped by the edge functions and refused by the login form.
@@ -78,7 +78,8 @@ Migration `20261126000100_messages.sql`, test `v2_messages.test.sql` (69 checks)
 
 Save points are git tags, pushed to the private GitHub copy (github.com/mick-cmyk/lmsdemopartytime, Tags). Numbering: `v2`, then `v2.1`, `v2.2` and so on for each save point, until Mick decides something is Version 3 (`v3`, then `v3.1`...).
 
-- **Not yet in a version** (5 Dec): Sign in with Microsoft (per brand, off by default; `docs/NEW-CLIENT.md` 7b), `seed:mastery` fix, these doc updates.
+- **Version 3.6** (9 Dec): quiz practice, from Chat's handover `docs/HANDOVER-CHAT-2026-12-09-QUIZ.md` (migration `20261209000100_quiz_practice`). (1) Every question needs an explanation to go live: the course check blocks it on a course not yet live, and question review and applying a change refuse it; live questions without one are listed on the Questions report. (2) Missed questions come back: a practice round at the end of the same quiz (shuffled answers, marked in the browser, never stored, asked at most twice), first in the next drill within its skill (`_recent_misses`: latest counted answer wrong in the last 30 days), and first in the quick check for that module (first quiz answer wrong). (3) One hint, one retry on the quiz and drills, never the quick check: a hand-written `hint` (new optional field, up to 300 characters, in the builder, CSV and lesson import) or one wrong answer crossed out. Decided 9 Dec: a retry is only offered when it leaves a real choice, so a written hint needs 3 or more answers and a cross-out 4 or more; otherwise the answer shows straight away. The retry is stored (`retry_chosen`, `retry_correct`) but counts for nothing; first answers only, as before. `check_quiz_answer` and `check_drill_answer` take `p_hints` (default off, so pages open during a release keep the old behaviour). (4) Questions report (admin, under Manage): each question's first-try %, answers, most-picked wrong answer and quick check first try, lowest first, flags from 10 answers (under 70% "Check this question", over 95% with 20 or more "Very easy"); `question_first_try_report` is scoped like `skills_report`. Knowledge Hub work in progress is on the `knowledge-hub` branch, not in this version.
+- **Version 3.5** (5 Dec): Sign in with Microsoft (per brand, off by default; `docs/NEW-CLIENT.md` 7b), `seed:mastery` fix, Skills report dash, doc updates.
 - **Version 3.4** (3 Dec): the skills card restyled to match the site.
 - **Version 3.3** (3 Dec): skills heads-up display on the home page; admins on a site with no skills see a labelled sample.
 - **Version 3.2** (30 Nov): mastery (skills, levels, 60-second drills, Skills report; migrations `20261201000100`, `20261201000200`); emailed 6-digit login code instead of a link; logged out after 28 days without use.
@@ -122,7 +123,7 @@ Limits: anyone with the Supabase project's own dashboard or database password ca
 ## Tests
 
 - `npm test` (Vitest unit tests) and `npm run test:db:local` (all migrations plus every database test in PGlite).
-- Now 12 unit test files (124 tests) and 19 database test files; `release:mark` runs them all, and they must pass before a version is marked.
+- Now 13 unit test files (128 tests) and 20 database test files (749 checks); `release:mark` runs them all, and they must pass before a version is marked.
 - On the live project (19 Nov), each in a rolled-back transaction: core 69/69, learning 84/84, reporting 58/58, rate limit 12/12, SCORM 50/50 (after making the refused-delete test check the refusal, not the error code).
 - No end-to-end browser tests against a real project yet; features have been checked by hand as real roles.
 

@@ -9,6 +9,7 @@ import { ScormExport } from './scorm-export';
 import { CourseCover, LessonThumbnail, Picture } from './pictures';
 import {
   ANSWER_LETTERS,
+  MAX_HINT,
   MAX_QUESTIONS,
   parseQuestionsCsv,
   questionsToCsv,
@@ -16,6 +17,7 @@ import {
   type QuizQuestion,
 } from '@/lib/quiz-csv';
 import { parseLessonImport, type LessonImport, type WrittenPrompt } from '@/lib/lesson-import';
+import { EXPLANATION_NEEDED } from '@/lib/course-check';
 
 type Lesson = {
   id: string;
@@ -728,7 +730,12 @@ function Questions({ lesson }: { lesson: Lesson }) {
                   </li>
                 ))}
               </ul>
-              {q.explanation && <p className="mt-1 text-gray-600">Why: {q.explanation}</p>}
+              {q.explanation ? (
+                <p className="mt-1 text-gray-600">Why: {q.explanation}</p>
+              ) : (
+                <p className="mt-1 text-amber-800">No explanation yet.</p>
+              )}
+              {q.hint && <p className="mt-1 text-gray-600">Hint: {q.hint}</p>}
             </li>
           ))}
         </ol>
@@ -859,7 +866,12 @@ function QuestionList({
                     </li>
                   ))}
                 </ul>
-                {q.explanation && <p className="mt-1 text-gray-600">Why: {q.explanation}</p>}
+                {q.explanation ? (
+                <p className="mt-1 text-gray-600">Why: {q.explanation}</p>
+              ) : (
+                <p className="mt-1 text-amber-800">No explanation yet.</p>
+              )}
+              {q.hint && <p className="mt-1 text-gray-600">Hint: {q.hint}</p>}
                 <SkillPicker lessonId={lessonId} questionId={q.id} />
                 <div className="mt-2 flex flex-wrap gap-2">
                   <button type="button" className={btn} disabled={busy || editing !== null} onClick={() => setEditing(i)}>
@@ -935,12 +947,14 @@ function QuestionForm({
   const [options, setOptions] = useState<string[]>(initial.options);
   const [correct, setCorrect] = useState(initial.correct_index);
   const [explanation, setExplanation] = useState(initial.explanation ?? '');
+  const [hint, setHint] = useState(initial.hint ?? '');
   const [error, setError] = useState('');
   const group = `correct-${initial.id}`;
   const dirty =
     text !== initial.text ||
     correct !== initial.correct_index ||
     explanation !== (initial.explanation ?? '') ||
+    hint !== (initial.hint ?? '') ||
     JSON.stringify(options) !== JSON.stringify(initial.options);
   useUnsavedWarning(dirty);
 
@@ -961,6 +975,7 @@ function QuestionForm({
     if (!text.trim()) return setError('Write the question.');
     if (cleaned.some((o) => !o)) return setError('Fill in every answer, or remove the empty ones.');
     if (new Set(cleaned.map((o) => o.toLowerCase())).size !== cleaned.length) return setError('Two answers are the same.');
+    if (!explanation.trim()) return setError(EXPLANATION_NEEDED);
     setError('');
     onSave({
       id: initial.id,
@@ -968,6 +983,7 @@ function QuestionForm({
       options: cleaned,
       correct_index: correct,
       ...(explanation.trim() ? { explanation: explanation.trim() } : {}),
+      ...(hint.trim() ? { hint: hint.trim() } : {}),
     });
   }
 
@@ -1038,9 +1054,18 @@ function QuestionForm({
       </fieldset>
 
       <label className="block">
-        <span className="mb-1 block font-medium">Why (optional)</span>
+        <span className="mb-1 block font-medium">Why this answer is right</span>
         <span className="mb-1 block text-gray-600">Shown after they answer, right or wrong.</span>
         <textarea value={explanation} onChange={(e) => setExplanation(e.target.value)} rows={2} maxLength={500} className={input} />
+      </label>
+
+      <label className="block">
+        <span className="mb-1 block font-medium">Hint (optional)</span>
+        <span className="mb-1 block text-gray-600">
+          Shown after a wrong first answer, before they try once more. Don&apos;t give the answer away. Leave it blank and
+          one wrong answer is crossed out instead (on questions with 4 or more answers).
+        </span>
+        <input value={hint} onChange={(e) => setHint(e.target.value)} maxLength={MAX_HINT} className={input} />
       </label>
 
       {error && (
@@ -1196,7 +1221,12 @@ function ImportPreview({
                       </li>
                     ))}
                   </ul>
-                  {q.explanation && <p className="mt-1 text-gray-600">Why: {q.explanation}</p>}
+                  {q.explanation ? (
+                <p className="mt-1 text-gray-600">Why: {q.explanation}</p>
+              ) : (
+                <p className="mt-1 text-amber-800">No explanation yet.</p>
+              )}
+              {q.hint && <p className="mt-1 text-gray-600">Hint: {q.hint}</p>}
                 </li>
               ))}
             </ol>

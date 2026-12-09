@@ -73,8 +73,8 @@ select throws_ok($$select public.check_quiz_answer('e3000000-0000-0000-0000-0000
   'P0001', 'quiz not available: watch the lesson first', 'no marking on an unpublished course');
 reset role;
 
-select ok(not has_function_privilege('anon', 'public.check_quiz_answer(uuid, text, integer)', 'execute'), 'anon cannot check answers');
-select ok(has_function_privilege('authenticated', 'public.check_quiz_answer(uuid, text, integer)', 'execute'), 'logged-in staff can check answers');
+select ok(not has_function_privilege('anon', 'public.check_quiz_answer(uuid, text, integer, boolean)', 'execute'), 'anon cannot check answers');
+select ok(has_function_privilege('authenticated', 'public.check_quiz_answer(uuid, text, integer, boolean)', 'execute'), 'logged-in staff can check answers');
 
 select * from finish();
 rollback;

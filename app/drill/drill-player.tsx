@@ -2,13 +2,15 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { QuestionStep, stepButton, type StepMark } from '@/components/question-step';
+import { QuestionStep, stepButton, type StepMark, type StepRetry } from '@/components/question-step';
 import { LEVELS, levelOf } from '@/lib/mastery';
 
 export type DrillQuestion = { id: string; text: string; options: string[]; lesson_id: string };
 type Finished = { correct_count: number; total: number; skill_name: string | null; level: string };
 
-// The 60-second drill: the same one-question-at-a-time card as the quiz.
+// The 60-second drill: the same one-question-at-a-time card as the quiz,
+// with the same one hint and one retry after a wrong first answer. Questions
+// missed recently come first (the database orders them).
 // Picking it up again after a reload starts at the first unanswered question.
 export function DrillPlayer({
   drillId,
@@ -26,6 +28,7 @@ export function DrillPlayer({
   const firstOpen = questions.findIndex((q) => !answered[q.id]);
   const [step, setStep] = useState(firstOpen === -1 ? Math.max(0, questions.length - 1) : firstOpen);
   const [marked, setMarked] = useState<Record<string, StepMark>>({});
+  const [retries, setRetries] = useState<Record<string, StepRetry>>({});
   const [checking, setChecking] = useState<number | null>(null);
   const [finished, setFinished] = useState<Finished | null>(null);
   const [busy, setBusy] = useState(false);
@@ -55,8 +58,11 @@ export function DrillPlayer({
     setChecking(oi);
     setError('');
     try {
-      const m = (await call({ action: 'check', question_id: current.id, chosen: oi })) as StepMark;
-      setMarked((all) => ({ ...all, [current.id]: m }));
+      const m = (await call({ action: 'check', question_id: current.id, chosen: oi, hints: true })) as
+        | (StepMark & { stage?: 'reveal' })
+        | (StepRetry & { stage: 'retry' });
+      if (m.stage === 'retry') setRetries((all) => ({ ...all, [current.id]: m }));
+      else setMarked((all) => ({ ...all, [current.id]: m as StepMark }));
     } catch {
       setError('Could not check that answer. Try again.');
     } finally {
@@ -123,6 +129,7 @@ export function DrillPlayer({
           text={current.text}
           options={current.options}
           mark={mark}
+          retry={current ? retries[current.id] : undefined}
           checking={checking}
           onChoose={choose}
           error={error}

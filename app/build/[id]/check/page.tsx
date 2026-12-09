@@ -282,7 +282,12 @@ function QuestionList({ passMark, questions }: { passMark: number; questions: Qu
                 </li>
               ))}
             </ul>
-            {q.explanation && <p className="text-gray-600">Why: {q.explanation}</p>}
+            {q.explanation ? (
+              <p className="text-gray-600">Why: {q.explanation}</p>
+            ) : (
+              <p className="text-amber-800">No explanation yet. Add one before this goes live.</p>
+            )}
+            {q.hint && <p className="text-gray-600">Hint: {q.hint}</p>}
           </li>
         ))}
       </ol>

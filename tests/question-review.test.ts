@@ -8,7 +8,7 @@ const lesson = {
   bunny_video_id: null,
   sample_video_url: 'https://example.com/a.mp4',
   duration_seconds: 60,
-  quiz: { pass_mark: 0.8, questions: [1, 2, 3].map((n) => ({ id: `q${n}`, text: `Q${n}`, options: ['a', 'b'], correct_index: 0 })) },
+  quiz: { pass_mark: 0.8, questions: [1, 2, 3].map((n) => ({ id: `q${n}`, text: `Q${n}`, options: ['a', 'b'], correct_index: 0, explanation: 'Because.' })) },
 };
 const course = (l: Partial<CheckCourse['modules'][number]['lessons'][number]>): CheckCourse => ({
   title: 'C',

@@ -3,17 +3,16 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { NextButton, type NextStep } from './next-button';
-import { QuestionStep, stepButton as primary } from '@/components/question-step';
+import { QuestionStep, stepButton as primary, type StepMark, type StepRetry } from '@/components/question-step';
 
 type Question = { id: string; text: string; options: string[] };
 type Quiz = { pass_mark: number; questions: Question[] };
-type Marked = {
-  id: string;
-  chosen: number;
-  correct: boolean;
-  correct_index: number;
-  explanation: string | null;
-};
+type Marked = StepMark & { id: string };
+type Checked = (Marked & { stage?: 'reveal' }) | (StepRetry & { id: string; stage: 'retry' });
+// The practice round on missed questions: answer order shuffled (perm maps
+// what's on screen to the real answer), marked here because the answer has
+// already been shown. Nothing is sent or stored.
+type Practice = { q: Question; perm: number[]; tries: number };
 type AttemptResult = {
   score: number;
   correct_count: number;
@@ -25,9 +24,11 @@ type AttemptResult = {
 // Retrieval practice, one question at a time. The quiz unlocks once the video
 // is watched. Pick an answer and it's marked straight away, with the question
 // maker's explanation whether right or wrong (the error moment is the learning
-// moment), then on to the next. The first answer to each question is the one
-// that counts. At the end the attempt is scored and saved; fail and you can go
-// again straight away with the questions reshuffled.
+// moment), then on to the next. A wrong first answer gets one hint and one
+// more try before the answer is shown. The first answer to each question is
+// the one that counts. At the end the attempt is scored and saved, then the
+// missed questions come back once more as practice (no effect on the score),
+// then the result. Fail and you can go again with the questions reshuffled.
 export function Quiz({
   lessonId,
   unlocked,
@@ -45,6 +46,11 @@ export function Quiz({
   const [order, setOrder] = useState<Question[]>([]);
   const [step, setStep] = useState(0);
   const [marked, setMarked] = useState<Record<string, Marked>>({});
+  const [retries, setRetries] = useState<Record<string, StepRetry>>({});
+  const [practice, setPractice] = useState<Practice[] | null>(null);
+  const [pStep, setPStep] = useState(0);
+  const [pMark, setPMark] = useState<StepMark | undefined>(undefined);
+  const [pResults, setPResults] = useState<(boolean | null)[]>([]);
   const [checking, setChecking] = useState<number | null>(null);
   const [result, setResult] = useState<AttemptResult | null>(null);
   const [passed, setPassed] = useState(alreadyPassed);
@@ -102,14 +108,18 @@ export function Quiz({
       const res = await fetch('/api/quiz/check', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ lesson_id: lessonId, question_id: current.id, chosen: oi }),
+        body: JSON.stringify({ lesson_id: lessonId, question_id: current.id, chosen: oi, hints: true }),
       });
-      const body: Marked & { error?: string } = await res.json();
+      const body: Checked & { error?: string } = await res.json();
       if (!res.ok) {
         setError(body.error ?? 'Could not check that answer. Try again.');
         return;
       }
-      setMarked((m) => ({ ...m, [current.id]: body }));
+      if (body.stage === 'retry') {
+        setRetries((r) => ({ ...r, [current.id]: body }));
+      } else {
+        setMarked((m) => ({ ...m, [current.id]: body as Marked }));
+      }
     } catch {
       setError('Could not check that answer. Check your connection and try again.');
     } finally {
@@ -132,6 +142,13 @@ export function Quiz({
         setError(body.error ?? 'Something went wrong saving your answers.');
         return;
       }
+      const missed = order.filter((q) => marked[q.id] && !marked[q.id].correct);
+      if (missed.length) {
+        setPractice(shuffle(missed).map((q) => ({ q, perm: shuffledPerm(q.options.length), tries: 1 })));
+        setPStep(0);
+        setPMark(undefined);
+        setPResults([]);
+      }
       setResult(body);
       if (body.passed) {
         setPassed(true);
@@ -149,8 +166,34 @@ export function Quiz({
     setStep((s) => s + 1);
   }
 
+  // Practice round: mark on the spot against the answer already revealed.
+  function practiceChoose(oi: number) {
+    const item = practice?.[pStep];
+    if (!item || pMark) return;
+    const real = marked[item.q.id];
+    const right = item.perm[oi] === real.correct_index;
+    setPMark({ chosen: oi, correct: right, correct_index: item.perm.indexOf(real.correct_index), explanation: real.explanation });
+    setPResults((r) => {
+      const next = [...r];
+      next[pStep] = right;
+      return next;
+    });
+    // Wrong again: it comes back at the end, at most twice more in all.
+    if (!right && item.tries < 2) {
+      setPractice((p) => p && [...p, { q: item.q, perm: shuffledPerm(item.q.options.length), tries: item.tries + 1 }]);
+    }
+  }
+
+  function practiceNext() {
+    setPMark(undefined);
+    if (practice && pStep + 1 < practice.length) setPStep((s) => s + 1);
+    else setPractice(null);
+  }
+
   function startAgain() {
     setResult(null);
+    setPractice(null);
+    setRetries({});
     setMarked({});
     setStep(0);
     setTaking(true);
@@ -202,8 +245,33 @@ export function Quiz({
         )}
       </div>
 
+      {/* Missed questions once more, before the result. Practice only. */}
+      {result && practice && practice[pStep] && (
+        <div className="space-y-3">
+          <div className="rounded-lg bg-brand-soft p-3 text-sm text-brand-ink">
+            <p className="font-semibold">Let&apos;s try the ones you missed again.</p>
+            <p>Just practice: these don&apos;t change your score.</p>
+          </div>
+          <QuestionStep
+            step={pStep}
+            progress={practice.map((_, i) => pResults[i] ?? null)}
+            text={practice[pStep].q.text}
+            options={practice[pStep].perm.map((i) => practice[pStep].q.options[i])}
+            mark={pMark}
+            checking={null}
+            onChoose={practiceChoose}
+            error=""
+            nextLabel={pStep + 1 < practice.length ? 'Next question' : 'See my result'}
+            onNext={practiceNext}
+          />
+          <button type="button" onClick={() => setPractice(null)} className="text-sm underline">
+            Skip to my result
+          </button>
+        </div>
+      )}
+
       {/* The result, once the last question is done. */}
-      {result && (
+      {result && !practice && (
         <div ref={resultRef} tabIndex={-1} aria-live="polite" className="space-y-3 outline-none">
           <div className={`rounded-lg p-4 ${result.passed ? 'bg-green-50 text-green-900' : 'bg-amber-50 text-amber-900'}`}>
             <p className="text-lg font-semibold">
@@ -253,6 +321,7 @@ export function Quiz({
           text={current.text}
           options={current.options}
           mark={mark}
+          retry={current ? retries[current.id] : undefined}
           checking={checking}
           onChoose={choose}
           error={error}
@@ -263,4 +332,13 @@ export function Quiz({
       )}
     </section>
   );
+}
+
+function shuffledPerm(n: number): number[] {
+  const a = Array.from({ length: n }, (_, i) => i);
+  for (let i = n - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
 }

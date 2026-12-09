@@ -28,6 +28,8 @@ export type CheckModule = {
 
 export type CheckCourse = {
   title: string;
+  /** Already live: missing explanations are a warning rather than a block. */
+  published?: boolean;
   description: string | null;
   modules: CheckModule[];
 };
@@ -86,6 +88,15 @@ export function checkCourse(course: CheckCourse, opts: { bunnyReady: boolean }):
       }
 
       const qs = l.quiz?.questions ?? [];
+      const unexplained = missingExplanations(qs);
+      if (unexplained.length) {
+        const which = `Question${unexplained.length === 1 ? '' : 's'} ${unexplained.join(', ')}`;
+        if (course.published) {
+          warn(where, `${which} ${unexplained.length === 1 ? 'has' : 'have'} no explanation. ${EXPLANATION_NEEDED}`, l.id);
+        } else {
+          err(where, `${which}: ${EXPLANATION_NEEDED}`, l.id);
+        }
+      }
       if (qs.length === 0) {
         warn(where, 'No questions. Staff watch it and move on, and it is left out of the re-test.', l.id);
       } else {
@@ -101,6 +112,13 @@ export function checkCourse(course: CheckCourse, opts: { bunnyReady: boolean }):
     }
   }
   return issues;
+}
+
+export const EXPLANATION_NEEDED = 'Add a short explanation of why this answer is right. Staff see it after they answer.';
+
+/** 1-based numbers of the questions with no explanation. */
+export function missingExplanations(questions: { explanation?: string | null }[]): number[] {
+  return questions.flatMap((q, i) => (q.explanation?.trim() ? [] : [i + 1]));
 }
 
 export function hasErrors(issues: Issue[]): boolean {

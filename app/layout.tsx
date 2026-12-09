@@ -54,6 +54,7 @@ function menuFor(role: Role, unread: number): NavSection[] {
           links: [
             { href: '/reports', label: 'Reporting' },
             { href: '/reports/skills', label: 'Skills' },
+            { href: '/reports/questions', label: 'Questions' },
             { href: '/people', label: 'People' },
             { href: '/structure', label: 'Structure' },
             { href: '/assign', label: 'Assign' },

@@ -10,10 +10,13 @@ export type QuizQuestion = {
   options: string[];
   correct_index: number;
   explanation?: string;
+  /** Optional nudge shown after a wrong first answer, before the retry. */
+  hint?: string;
 };
 
 export const ANSWER_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'] as const;
 export const MAX_QUESTIONS = 20;
+export const MAX_HINT = 300;
 const MAX_TEXT = 500;
 
 export const TEMPLATE_HEADERS = [
@@ -24,6 +27,7 @@ export const TEMPLATE_HEADERS = [
   'answer_d',
   'correct',
   'explanation',
+  'hint',
 ];
 
 const TEMPLATE_ROWS = [
@@ -35,6 +39,7 @@ const TEMPLATE_ROWS = [
     'On one hip',
     'B',
     'Keeping the load close puts far less strain on your back.',
+    'Think about what your back has to do.',
   ],
   [
     'A carton looks too heavy to lift safely. What should you do?',
@@ -44,6 +49,7 @@ const TEMPLATE_ROWS = [
     '',
     'B',
     'Questions can have 2 to 6 answers. Leave unused answer columns blank.',
+    '',
   ],
 ];
 
@@ -67,12 +73,14 @@ export function questionsToCsv(questions: QuizQuestion[]): string {
     ...ANSWER_LETTERS.slice(0, width).map((l) => `answer_${l.toLowerCase()}`),
     'correct',
     'explanation',
+    'hint',
   ];
   const rows = questions.map((q) => [
     q.text,
     ...Array.from({ length: width }, (_, i) => q.options[i] ?? ''),
     ANSWER_LETTERS[q.correct_index],
     q.explanation ?? '',
+    q.hint ?? '',
   ]);
   return toCsv([headers, ...rows]);
 }
@@ -142,6 +150,7 @@ export function parseQuestionsCsv(input: string, existing: QuizQuestion[] = []):
   const qCol = col('question');
   const correctCol = col('correct');
   const explCol = col('explanation');
+  const hintCol = col('hint');
   const answerCols = ANSWER_LETTERS.map((l) => col(`answer_${l.toLowerCase()}`));
 
   if (qCol < 0 || correctCol < 0 || answerCols[0] < 0 || answerCols[1] < 0) {
@@ -195,6 +204,11 @@ export function parseQuestionsCsv(input: string, existing: QuizQuestion[] = []):
       errors.push(`Row ${line}: correct is "${cell(correctCol)}", but that answer is blank or not a letter from A to F.`);
       return;
     }
+    const hint = cell(hintCol);
+    if (hint.length > MAX_HINT) {
+      errors.push(`Row ${line}: keep the hint under ${MAX_HINT} characters.`);
+      return;
+    }
     if (text.length > MAX_TEXT || options.some((o) => o.length > MAX_TEXT)) {
       errors.push(`Row ${line}: keep the question and each answer under ${MAX_TEXT} characters.`);
       return;
@@ -209,6 +223,7 @@ export function parseQuestionsCsv(input: string, existing: QuizQuestion[] = []):
       options,
       correct_index: correctIndex,
       ...(explanation ? { explanation } : {}),
+      ...(hint ? { hint } : {}),
     });
   });
 
@@ -236,7 +251,7 @@ export function questionsProblem(questions: unknown): string | null {
   for (const [i, q] of questions.entries()) {
     const n = i + 1;
     if (!q || typeof q !== 'object') return `Question ${n} is not valid.`;
-    const { id, text, options, correct_index, explanation } = q as Record<string, unknown>;
+    const { id, text, options, correct_index, explanation, hint } = q as Record<string, unknown>;
     if (typeof id !== 'string' || !id.trim() || ids.has(id)) return `Question ${n} has a missing or repeated id.`;
     ids.add(id);
     if (typeof text !== 'string' || !text.trim()) return `Question ${n} has no text.`;
@@ -246,6 +261,9 @@ export function questionsProblem(questions: unknown): string | null {
       return `Question ${n} has no valid correct answer.`;
     }
     if (explanation !== undefined && typeof explanation !== 'string') return `Question ${n} has a bad explanation.`;
+    if (hint !== undefined && hint !== null && (typeof hint !== 'string' || hint.length > MAX_HINT)) {
+      return `Question ${n} has a hint that is not text or is over ${MAX_HINT} characters.`;
+    }
   }
   return null;
 }

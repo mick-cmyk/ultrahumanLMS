@@ -3,13 +3,27 @@
 import { useEffect, useRef } from 'react';
 
 // One question on screen at a time, marked straight away. Shared by the quiz
-// after a video and the quick check a few days later.
+// after a video, the drill and the quick check a few days later.
+//
+// The quiz and the drill give one hint and one retry after a wrong first
+// answer (`retry`): the first pick stays marked wrong, the hint shows, and
+// one wrong answer may be crossed out (disabled, not hidden, so screen
+// readers still hear it). The second pick reveals the answer as usual. Only
+// the first answer counts.
 
 export type StepMark = {
   chosen: number;
   correct: boolean;
   correct_index: number;
   explanation: string | null;
+  retry_chosen?: number | null;
+  retry_correct?: boolean | null;
+};
+
+export type StepRetry = {
+  chosen: number;
+  hint: string | null;
+  crossed_out: number | null;
 };
 
 export const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
@@ -22,6 +36,7 @@ export function QuestionStep({
   text,
   options,
   mark,
+  retry,
   checking,
   onChoose,
   error,
@@ -36,6 +51,8 @@ export function QuestionStep({
   text: string;
   options: string[];
   mark: StepMark | undefined;
+  /** A wrong first answer waiting for its one retry. */
+  retry?: StepRetry;
   /** The answer being checked right now, if any. */
   checking: number | null;
   onChoose: (index: number) => void;
@@ -48,12 +65,17 @@ export function QuestionStep({
   // screen reader and keyboard users follow along.
   const questionRef = useRef<HTMLHeadingElement>(null);
   const feedbackRef = useRef<HTMLDivElement>(null);
+  const hintRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (step > 0) questionRef.current?.focus();
   }, [step]);
   useEffect(() => {
     if (mark) feedbackRef.current?.focus();
   }, [mark]);
+  useEffect(() => {
+    if (retry && !mark) hintRef.current?.focus();
+  }, [retry, mark]);
+  const waiting = Boolean(retry) && !mark;
 
   return (
     <div className="space-y-4">
@@ -80,20 +102,28 @@ export function QuestionStep({
       <ul className="space-y-2" aria-label="Answers">
         {options.map((opt, oi) => {
           const isRight = mark && oi === mark.correct_index;
-          const isWrongPick = mark && oi === mark.chosen && !mark.correct;
+          const isWrongPick =
+            (mark && oi === mark.chosen && !mark.correct) ||
+            (mark && oi === mark.retry_chosen && !mark.retry_correct) ||
+            (waiting && oi === retry!.chosen);
+          const isCrossed = waiting && oi === retry!.crossed_out;
           const look = isRight
             ? 'border-green-600 bg-green-50 text-green-900'
             : isWrongPick
               ? 'border-red-600 bg-red-50 text-red-800'
-              : mark
-                ? 'border-gray-200 opacity-60'
-                : 'border-gray-300 hover:border-brand hover:bg-brand-soft';
+              : isCrossed
+                ? 'border-gray-200 text-gray-500 line-through opacity-60'
+                : mark
+                  ? 'border-gray-200 opacity-60'
+                  : 'border-gray-300 hover:border-brand hover:bg-brand-soft';
+          const note = isCrossed ? ' (removed, not this one)' : waiting && isWrongPick ? ' (your first answer, not right)' : '';
           return (
             <li key={oi}>
               <button
                 type="button"
-                disabled={Boolean(mark) || checking !== null}
-                aria-pressed={mark ? oi === mark.chosen : undefined}
+                disabled={Boolean(mark) || checking !== null || isCrossed || (waiting && oi === retry!.chosen)}
+                aria-pressed={mark ? oi === mark.chosen || oi === mark.retry_chosen : undefined}
+                aria-label={note ? `${LETTERS[oi]}. ${opt}${note}` : undefined}
                 onClick={() => onChoose(oi)}
                 className={`flex min-h-12 w-full items-start gap-3 rounded-lg border-2 p-3 text-left transition-colors disabled:cursor-default ${look}`}
               >
@@ -119,17 +149,44 @@ export function QuestionStep({
         })}
       </ul>
 
+      {waiting && (
+        <div
+          ref={hintRef}
+          tabIndex={-1}
+          aria-live="polite"
+          className="rounded-lg border-l-4 border-amber-500 bg-amber-50 p-4 text-amber-900 outline-none"
+        >
+          <p className="font-semibold">Not quite. Have one more try.</p>
+          {retry!.hint && <p className="mt-1 text-sm">Hint: {retry!.hint}</p>}
+          {retry!.crossed_out !== null && (
+            <p className="mt-1 text-sm">
+              One wrong answer removed ({LETTERS[retry!.crossed_out]}). Try again.
+            </p>
+          )}
+        </div>
+      )}
+
       {mark && (
         <div
           ref={feedbackRef}
           tabIndex={-1}
           aria-live="polite"
           className={`rounded-lg border-l-4 p-4 outline-none ${
-            mark.correct ? 'border-green-600 bg-green-50 text-green-900' : 'border-red-600 bg-red-50 text-red-800'
+            mark.correct
+              ? 'border-green-600 bg-green-50 text-green-900'
+              : mark.retry_correct
+                ? 'border-amber-500 bg-amber-50 text-amber-900'
+                : 'border-red-600 bg-red-50 text-red-800'
           }`}
         >
-          <p className="font-semibold">{mark.correct ? 'Correct.' : 'Not quite.'}</p>
-          {!mark.correct && (
+          <p className="font-semibold">
+            {mark.correct
+              ? 'Correct.'
+              : mark.retry_correct
+                ? 'Right on the second go. Your first answer is the one that counts.'
+                : 'Not quite.'}
+          </p>
+          {!mark.correct && !mark.retry_correct && (
             <p className="text-sm">
               The answer is {LETTERS[mark.correct_index]}: {options[mark.correct_index]}
             </p>

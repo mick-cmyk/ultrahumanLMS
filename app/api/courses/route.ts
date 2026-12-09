@@ -6,7 +6,7 @@ import { bunnyConfigured, fetchBunnyVideo, parseBunnyVideo } from '@/lib/bunny';
 import { questionsProblem } from '@/lib/quiz-csv';
 import { writtenPromptsProblem, type WrittenPrompt } from '@/lib/lesson-import';
 import type { QuizQuestion } from '@/lib/quiz-csv';
-import { checkCourse, hasErrors } from '@/lib/course-check';
+import { checkCourse, hasErrors, missingExplanations, EXPLANATION_NEEDED } from '@/lib/course-check';
 import { loadCourseTree } from '@/lib/course-tree';
 
 // Course builder writes (admin only). Every write goes through the admin's own
@@ -41,6 +41,13 @@ export async function POST(request: Request) {
 
 function fail(message: string): never {
   throw new Error(message);
+}
+
+// Every question needs an explanation before it reaches staff (they see it
+// after they answer). Saving without one is fine; reviewing or going live isn't.
+function refuseUnexplained(questions: QuizQuestion[]) {
+  const missing = missingExplanations(questions);
+  if (missing.length) fail(`Question${missing.length === 1 ? '' : 's'} ${missing.join(', ')}: ${EXPLANATION_NEEDED}`);
 }
 
 function check<T>(res: { data: T; error: { message: string } | null }): T {
@@ -324,11 +331,17 @@ async function handle(supabase: SupabaseClient, b: Body): Promise<Record<string,
     // ------------------------------------------------------------- review
     case 'lesson.review': {
       const lessonId = str(b.lesson_id, 64) || fail('Missing lesson.');
+      if (b.reviewed !== false) {
+        const quiz = check(await supabase.from('quizzes').select('questions').eq('lesson_id', lessonId).maybeSingle());
+        refuseUnexplained((quiz?.questions ?? []) as QuizQuestion[]);
+      }
       check(await supabase.rpc('mark_lesson_reviewed', { p_lesson_id: lessonId, p_reviewed: b.reviewed !== false }));
       return { ok: true };
     }
     case 'draft.apply': {
       const lessonId = str(b.lesson_id, 64) || fail('Missing lesson.');
+      const draft = check(await supabase.from('lesson_drafts').select('questions').eq('lesson_id', lessonId).maybeSingle());
+      refuseUnexplained((draft?.questions ?? []) as QuizQuestion[]);
       check(await supabase.rpc('apply_lesson_draft', { p_lesson_id: lessonId }));
       return { ok: true };
     }

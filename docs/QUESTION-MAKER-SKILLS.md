@@ -62,3 +62,42 @@ Courses imported before this change have no skills. Either:
 - pick a skill under each question in the course builder.
 
 The **Skill list** page shows which courses still have questions without a skill.
+
+# Question maker: hints and explanations (December 2026)
+
+Two more things the LMS now uses from each question in the lesson file.
+
+## `explanation` is now required to go live
+
+Staff see the explanation straight after they answer, right or wrong. The
+LMS won't let a question go live without one (the course check and question
+review both block it), so please make sure QuestionForge always writes one:
+a sentence or two on why the right answer is right.
+
+## `hint` (optional)
+
+When someone gets a question wrong on the quiz or in a drill, they now get one
+hint and one more try before the answer is shown. Only their first answer
+counts towards their score.
+
+```json
+{
+  "id": "4e09f26e-...",
+  "text": "A customer tells you they want a smart ring that...",
+  "options": ["Ask them how often...", "Explain that...", "Position the Ring Pro...", "Offer a discount"],
+  "correct_index": 0,
+  "explanation": "The consultative approach means...",
+  "hint": "Think about what you need to know before you recommend anything.",
+  "skill": "Asking questions first"
+}
+```
+
+- Optional, plain text, up to 300 characters. Keep `version` at 1.
+- Point them in the right direction without giving the answer away.
+- With no `hint`, the LMS crosses out one wrong answer instead (only on
+  questions with 4 or more answers, so a real choice is left).
+- A written hint is used on questions with 3 or more answers. Questions with 2
+  answers go straight to the answer: a second try would be a free pick.
+- The quick check a few days later never gives hints: it's the proof the
+  learning stuck.
+- The CSV template has a matching optional `hint` column.

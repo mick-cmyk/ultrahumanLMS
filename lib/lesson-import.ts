@@ -14,7 +14,7 @@
 //   "lesson": {
 //     "idea": "the idea the questions test (shown to the admin, not to staff)",
 //     "expectancy": "shown above the video",
-//     "questions": [{ "id", "text", "options": [2..6], "correct_index", "explanation", "skill" }],
+//     "questions": [{ "id", "text", "options": [2..6], "correct_index", "explanation", "hint", "skill" }],
 //     "written_prompts": [{ "id", "prompt", "model_answer", "max_words" }]
 //   },
 //   "skipped": [{ "id", "type", "stem", "reason" }]

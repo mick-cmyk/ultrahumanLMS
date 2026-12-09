@@ -8,7 +8,7 @@ import {
   type QuizQuestion,
 } from '@/lib/quiz-csv';
 import { parseBunnyVideo } from '@/lib/bunny';
-import { checkCourse, hasErrors, type CheckCourse } from '@/lib/course-check';
+import { checkCourse, hasErrors, missingExplanations, type CheckCourse } from '@/lib/course-check';
 
 const GUID = '0b2f8f7e-1111-4c4c-9d9d-123456789abc';
 
@@ -131,7 +131,7 @@ describe('parseBunnyVideo', () => {
 
 describe('checkCourse', () => {
   const q = (n: number): QuizQuestion[] =>
-    Array.from({ length: n }, (_, i) => ({ id: `q${i}`, text: 't', options: ['a', 'b'], correct_index: 0 }));
+    Array.from({ length: n }, (_, i) => ({ id: `q${i}`, text: 't', options: ['a', 'b'], correct_index: 0, explanation: 'Because.' }));
   const lesson = (over = {}) => ({
     id: 'l1',
     title: 'Lesson',
@@ -192,5 +192,48 @@ describe('checkCourse', () => {
       ],
     });
     expect(checkCourse(scorm, { bunnyReady: false })).toEqual([]);
+  });
+  it('needs an explanation on every question before going live, and only warns once live', () => {
+    const noWhy = (published: boolean) =>
+      course({
+        published,
+        modules: [
+          {
+            id: 'm1',
+            title: 'M',
+            intro: 'x',
+            lessons: [lesson({ quiz: { pass_mark: 0.8, questions: [...q(2), { id: 'q9', text: 't', options: ['a', 'b'], correct_index: 0 }] } })],
+          },
+        ],
+      });
+    const before = checkCourse(noWhy(false), { bunnyReady: true });
+    expect(hasErrors(before)).toBe(true);
+    expect(before[0].message).toMatch(/^Question 3: Add a short explanation/);
+    const live = checkCourse(noWhy(true), { bunnyReady: true });
+    expect(hasErrors(live)).toBe(false);
+    expect(live[0].message).toMatch(/has no explanation/);
+  });
+});
+
+describe('missingExplanations', () => {
+  it('lists blank and missing explanations by number', () => {
+    expect(missingExplanations([{ explanation: 'x' }, {}, { explanation: '  ' }])).toEqual([2, 3]);
+  });
+});
+
+describe('hint', () => {
+  const good: QuizQuestion = { id: 'q1', text: 'a', options: ['x', 'y', 'z'], correct_index: 0, explanation: 'e' };
+  it('is optional, text, and up to 300 characters', () => {
+    expect(questionsProblem([good])).toBeNull();
+    expect(questionsProblem([{ ...good, hint: 'Think about it.' }])).toBeNull();
+    expect(questionsProblem([{ ...good, hint: 'x'.repeat(301) }])).toMatch(/hint/);
+    expect(questionsProblem([{ ...good, hint: 5 as unknown as string }])).toMatch(/hint/);
+  });
+  it('round-trips through the spreadsheet', () => {
+    const csv = questionsToCsv([{ ...good, hint: 'Think, then pick.' }]);
+    const { questions, errors } = parseQuestionsCsv(csv);
+    expect(errors).toEqual([]);
+    expect(questions[0]).toMatchObject({ hint: 'Think, then pick.', explanation: 'e' });
+    expect(parseQuestionsCsv(questionsToCsv([good])).questions[0]).not.toHaveProperty('hint');
   });
 });
