@@ -11,6 +11,8 @@ import {
   ANSWER_LETTERS,
   MAX_HINT,
   MAX_QUESTIONS,
+  formatTime,
+  parseTime,
   parseQuestionsCsv,
   questionsToCsv,
   templateCsv,
@@ -34,7 +36,11 @@ type Lesson = {
   needs_review: boolean;
   draft: { note: string | null; created_at: string; questions?: QuizQuestion[]; pass_mark?: number } | null;
 };
-type Module = { id: string; title: string; intro: string | null; lessons: Lesson[] };
+type Module = { id: string; title: string; intro: string | null; video_questions?: boolean; lessons: Lesson[] };
+
+// Whether the module being edited asks questions during the video, so each
+// question shows its pop-up time.
+const VideoQuestions = createContext(false);
 /** The site's skill list and which skill each question tests ("lessonId:questionId" -> skill id). */
 export type SkillTags = { skills: { id: string; name: string }[]; tags: Record<string, string> };
 const SkillsContext = createContext<SkillTags>({ skills: [], tags: {} });
@@ -294,7 +300,8 @@ function ModuleCard({
 }) {
   const [title, setTitle] = useState(module.title);
   const [intro, setIntro] = useState(module.intro ?? '');
-  const moduleDirty = title !== module.title || intro !== (module.intro ?? '');
+  const [popups, setPopups] = useState(Boolean(module.video_questions));
+  const moduleDirty = title !== module.title || intro !== (module.intro ?? '') || popups !== Boolean(module.video_questions);
   useUnsavedWarning(moduleDirty);
   const [newLesson, setNewLesson] = useState('');
   const details = useSave();
@@ -335,15 +342,27 @@ function ModuleCard({
         </span>
         <textarea value={intro} onChange={(e) => setIntro(e.target.value)} rows={3} className={input} />
       </label>
+      <label className="flex items-start gap-3 rounded border border-gray-200 p-3">
+        <input type="checkbox" checked={popups} onChange={(e) => setPopups(e.target.checked)} className="mt-1 h-5 w-5" />
+        <span>
+          <span className="block text-sm font-medium">Ask questions during the video</span>
+          <span className="block text-sm text-gray-600">
+            Give a quiz question a time (like 1:20) and it pops up from the bottom of the screen when the video gets
+            there. The video pauses until they answer. Their answer counts as their quiz answer, so the quiz at the end
+            only asks the rest. Questions with no time are asked at the end as usual.
+          </span>
+        </span>
+      </label>
       <div className="flex flex-wrap items-center gap-3">
         <button type="button" disabled={details.busy || !moduleDirty} className={primary}
-          onClick={() => details.save({ action: 'module.update', id: module.id, title, intro })}>
+          onClick={() => details.save({ action: 'module.update', id: module.id, title, intro, video_questions: popups })}>
           Save module
         </button>
         <NotSaved dirty={moduleDirty} />
         <Msg msg={details.msg} dirty={moduleDirty} />
       </div>
 
+      <VideoQuestions.Provider value={Boolean(module.video_questions)}>
       <div className="space-y-3">
         {module.lessons.map((l, i) => (
           <LessonCard
@@ -358,6 +377,7 @@ function ModuleCard({
           />
         ))}
       </div>
+      </VideoQuestions.Provider>
 
       <div className="space-y-2 rounded bg-gray-50 p-3">
         <div className="flex flex-wrap gap-3">
@@ -736,6 +756,7 @@ function Questions({ lesson }: { lesson: Lesson }) {
                 <p className="mt-1 text-amber-800">No explanation yet.</p>
               )}
               {q.hint && <p className="mt-1 text-gray-600">Hint: {q.hint}</p>}
+              {q.pop_at !== undefined && <PopsUp at={q.pop_at} />}
             </li>
           ))}
         </ol>
@@ -872,6 +893,7 @@ function QuestionList({
                 <p className="mt-1 text-amber-800">No explanation yet.</p>
               )}
               {q.hint && <p className="mt-1 text-gray-600">Hint: {q.hint}</p>}
+              {q.pop_at !== undefined && <PopsUp at={q.pop_at} />}
                 <SkillPicker lessonId={lessonId} questionId={q.id} />
                 <div className="mt-2 flex flex-wrap gap-2">
                   <button type="button" className={btn} disabled={busy || editing !== null} onClick={() => setEditing(i)}>
@@ -948,6 +970,8 @@ function QuestionForm({
   const [correct, setCorrect] = useState(initial.correct_index);
   const [explanation, setExplanation] = useState(initial.explanation ?? '');
   const [hint, setHint] = useState(initial.hint ?? '');
+  const popups = useContext(VideoQuestions);
+  const [popAt, setPopAt] = useState(initial.pop_at === undefined ? '' : formatTime(initial.pop_at));
   const [error, setError] = useState('');
   const group = `correct-${initial.id}`;
   const dirty =
@@ -955,6 +979,7 @@ function QuestionForm({
     correct !== initial.correct_index ||
     explanation !== (initial.explanation ?? '') ||
     hint !== (initial.hint ?? '') ||
+    popAt !== (initial.pop_at === undefined ? '' : formatTime(initial.pop_at)) ||
     JSON.stringify(options) !== JSON.stringify(initial.options);
   useUnsavedWarning(dirty);
 
@@ -976,6 +1001,8 @@ function QuestionForm({
     if (cleaned.some((o) => !o)) return setError('Fill in every answer, or remove the empty ones.');
     if (new Set(cleaned.map((o) => o.toLowerCase())).size !== cleaned.length) return setError('Two answers are the same.');
     if (!explanation.trim()) return setError(EXPLANATION_NEEDED);
+    const popSecs = parseTime(popAt);
+    if (popAt.trim() && popSecs === null) return setError('Write the pop-up time like 1:20, or leave it blank.');
     setError('');
     onSave({
       id: initial.id,
@@ -984,6 +1011,7 @@ function QuestionForm({
       correct_index: correct,
       ...(explanation.trim() ? { explanation: explanation.trim() } : {}),
       ...(hint.trim() ? { hint: hint.trim() } : {}),
+      ...(popSecs !== null ? { pop_at: popSecs } : {}),
     });
   }
 
@@ -1067,6 +1095,17 @@ function QuestionForm({
         </span>
         <input value={hint} onChange={(e) => setHint(e.target.value)} maxLength={MAX_HINT} className={input} />
       </label>
+
+      {(popups || popAt) && (
+        <label className="block">
+          <span className="mb-1 block font-medium">Pop up during the video at (optional)</span>
+          <span className="mb-1 block text-gray-600">
+            Minutes and seconds into the video, like 1:20. Leave it blank to ask this one at the end.
+            {!popups && ' This module doesn\'t ask questions during the video yet, so this time does nothing until you turn that on.'}
+          </span>
+          <input value={popAt} onChange={(e) => setPopAt(e.target.value)} inputMode="numeric" placeholder="1:20" className={`${input} max-w-32`} />
+        </label>
+      )}
 
       {error && (
         <p role="alert" className="text-red-700">
@@ -1227,6 +1266,7 @@ function ImportPreview({
                 <p className="mt-1 text-amber-800">No explanation yet.</p>
               )}
               {q.hint && <p className="mt-1 text-gray-600">Hint: {q.hint}</p>}
+              {q.pop_at !== undefined && <PopsUp at={q.pop_at} />}
                 </li>
               ))}
             </ol>
@@ -1302,5 +1342,14 @@ function ImportPreview({
         <Msg msg={s.msg} />
       </div>
     </div>
+  );
+}
+
+function PopsUp({ at }: { at: number }) {
+  const popups = useContext(VideoQuestions);
+  return (
+    <p className="mt-1 text-gray-600">
+      {popups ? `Pops up during the video at ${formatTime(at)}.` : `Pop-up time ${formatTime(at)} (turn on questions during the video for this module to use it).`}
+    </p>
   );
 }

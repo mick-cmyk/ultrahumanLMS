@@ -20,6 +20,8 @@ One `units` tree per deployment: supplier (root) > Level 1 retail brand > Level 
 - **Courses are built in the app** (`/build`, admins) through `/api/courses` under the admin's session. Quiz question shape is enforced in the database (`quizzes_check_questions`); `lib/quiz-csv.ts` and `lib/course-check.ts` are the shared parse and publish rules. Never delete content that has learner progress.
 - **Mastery** (`20261201000100_mastery.sql`): one skill list per site; questions are tagged in `question_skills` (from the question maker's `skill` field, see `docs/QUESTION-MAKER-SKILLS.md`, or the builder). Scoring is in the database (`_skill_mastery`): first answers only, quick check answers weigh 3, drills 2, quiz 1, halving every 60 days. Staff get levels only (`my_mastery`); percentages only via `skills_report`, scoped to the caller. Never compute mastery in TypeScript.
 - **Watch tracking** counts unique seconds seen, at least 90% of duration. The server keeps `greatest(existing, incoming)`, so scrubbing to the end never counts.
+- **Questions during the video** (`20261229000100_video_questions.sql`): on modules with `video_questions` on, questions with a `pop_at` time pop up in the player; the answer is stored by `check_quiz_answer` as the quiz answer, never separately, and the quiz skips it.
+- **Activity tracking** (`20261228000100_activity_tracking.sql`): only through `track_activity` as the signed-in person; pages are stored as their kind (`lib/track.ts` `pageOf`), never query strings, tokens or typed text. Staff never read it; the `impact_*` report functions are scoped like `skills_report`.
 - **No em dashes** in UI copy or email. Australian English, plain language. The readers are retail staff.
 - Schema changes are migration files in `supabase/migrations/`. Never instruct dashboard changes.
 
@@ -35,6 +37,7 @@ Demo rows carry `demo_tag` and `.invalid` emails (the database enforces both). `
 
 - `npm run seed:load -- --mark-demo` builds the Octolab demo tree, staff, course, assignments and progress (flips a brand-new database to demo mode).
 - `npm run seed:mastery` adds the demo skill list, tags the demo questions and builds answer history for demo staff (demo mode only).
+- `npm run seed:activity` adds demo visits, active time and video minutes for the Impact report (demo mode only).
 - `npm run seed:purge` deletes everything the seed created.
 - `npm run admin:bootstrap -- --email x --name "Y" --supplier "Z"` creates the first real admin.
 - `npm run developer:set -- --email x` marks the platform developer (run on every deployment).

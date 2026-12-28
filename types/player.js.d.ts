@@ -7,5 +7,7 @@ declare module 'player.js' {
       callback: (data: { seconds: number; duration: number }) => void
     ): void;
     off(event: string, callback?: (...args: unknown[]) => void): void;
+    play(): void;
+    pause(): void;
   }
 }

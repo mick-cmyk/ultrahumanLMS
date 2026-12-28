@@ -116,6 +116,7 @@ async function handle(supabase: SupabaseClient, b: Body): Promise<Record<string,
       const patch: Record<string, unknown> = {};
       if ('title' in b) patch.title = str(b.title, 200) || fail('The module needs a title.');
       if ('intro' in b) patch.intro = str(b.intro) || null;
+      if ('video_questions' in b) patch.video_questions = b.video_questions === true;
       check(await supabase.from('modules').update(patch).eq('id', id!));
       return { ok: true };
     }

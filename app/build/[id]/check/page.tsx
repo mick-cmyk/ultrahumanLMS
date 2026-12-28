@@ -5,7 +5,7 @@ import { createClient } from '@/lib/supabase/server';
 import { loadCourseTree } from '@/lib/course-tree';
 import { bunnyConfigured, signedEmbedUrl } from '@/lib/bunny';
 import { checkCourse, hasErrors } from '@/lib/course-check';
-import { ANSWER_LETTERS } from '@/lib/quiz-csv';
+import { ANSWER_LETTERS, formatTime } from '@/lib/quiz-csv';
 import { formatDuration } from '../../api';
 import { PublishButton } from './publish-button';
 import { WatchSetting } from './watch-setting';
@@ -288,6 +288,7 @@ function QuestionList({ passMark, questions }: { passMark: number; questions: Qu
               <p className="text-amber-800">No explanation yet. Add one before this goes live.</p>
             )}
             {q.hint && <p className="text-gray-600">Hint: {q.hint}</p>}
+            {q.pop_at !== undefined && <p className="text-gray-600">Pops up during the video at {formatTime(q.pop_at)} (if the module asks questions during the video).</p>}
           </li>
         ))}
       </ol>

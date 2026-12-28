@@ -134,3 +134,8 @@
   .hud-spin, .hud-spin-rev, .hud-spin-fast, .hud-scan, .hud-pulse, .hud-blink, .hud-grow, .hud-arc { animation: none; }
   .hud-scan { display: none; }
 }
+
+/* Questions during the video slide up from the bottom. */
+@keyframes vq-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
+.vq-sheet { animation: vq-up 0.25s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .vq-sheet { animation: none; } }

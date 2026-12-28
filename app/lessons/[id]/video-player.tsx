@@ -2,12 +2,23 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { PLAYING_EVENT, track } from '@/lib/track';
+import { VideoQuestionSheet, type VideoQuestion } from './video-question';
 
 // Watch tracking, the honest way: a Set of unique second-indices seen via the
 // player's timeupdate events. watch_pct = unique seconds / duration, so
 // scrubbing to the end doesn't count. Posts are throttled - every 10s while
 // playing, plus on pause and page-hide - and the server never lets the stored
 // percentage decrease.
+//
+// Separately, video minutes for the Impact report: seconds actually played
+// (a step forward of under 2 seconds between updates, so seeking doesn't
+// count but rewatching does), sent with each throttled save.
+//
+// Questions during the video (`popups`, on modules that turn it on): when the
+// playhead reaches a question's time, by playing or by skipping past it, the
+// video pauses, leaves full screen and the question slides up from the bottom.
+// Back to the video plays on, or asks the next one if that's due too.
 //
 // Two sources: a Bunny signed embed (iframe + player.js) in production, or a
 // plain sample video (native <video>) for demos before Bunny is wired up. Both
@@ -23,6 +34,7 @@ export function VideoPlayer({
   initialPct,
   initiallyWatched,
   aspect,
+  popups = [],
 }: {
   lessonId: string;
   /** Lesson title, for the video frame's accessible name. */
@@ -36,6 +48,8 @@ export function VideoPlayer({
   initiallyWatched: boolean;
   /** Video width / height from Bunny; null means assume 16:9. */
   aspect?: number | null;
+  /** Questions to pop up during the video, earliest first. */
+  popups?: VideoQuestion[];
 }) {
   const router = useRouter();
   const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -44,8 +58,42 @@ export function VideoPlayer({
   const durationRef = useRef<number | null>(durationSeconds);
   const lastSentPct = useRef(initialPct);
   const watchedRef = useRef(initiallyWatched);
+  const lastPos = useRef<number | null>(null);
+  const played = useRef(0);
+  const lastPing = useRef(0);
   const [pct, setPct] = useState(initialPct);
   const [watched, setWatched] = useState(initiallyWatched);
+  const pending = useRef<VideoQuestion[]>(popups);
+  const askingRef = useRef<VideoQuestion | null>(null);
+  const position = useRef(0);
+  const control = useRef<{ pause: () => void; play: () => void } | null>(null);
+  const [asking, setAsking] = useState<VideoQuestion | null>(null);
+  const totalPopups = popups.length;
+
+  // The next question due at or before the playhead, if any.
+  function due(seconds: number) {
+    return pending.current.find((q) => q.pop_at <= seconds) ?? null;
+  }
+
+  function ask(q: VideoQuestion) {
+    askingRef.current = q;
+    setAsking(q);
+    control.current?.pause();
+    // A page can't draw over a video in full screen, so come out of it.
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    const v = videoRef.current as (HTMLVideoElement & { webkitExitFullscreen?: () => void }) | null;
+    v?.webkitExitFullscreen?.();
+  }
+
+  function answered() {
+    const done = askingRef.current;
+    pending.current = pending.current.filter((q) => q.id !== done?.id);
+    askingRef.current = null;
+    setAsking(null);
+    const next = due(position.current);
+    if (next) ask(next);
+    else control.current?.play();
+  }
 
   const mode: 'bunny' | 'sample' | 'none' = embedUrl
     ? 'bunny'
@@ -68,11 +116,39 @@ export function VideoPlayer({
 
     function markSecond(seconds: number, duration?: number) {
       if (duration && duration > 0) durationRef.current = duration;
-      if (Number.isFinite(seconds)) seenSeconds.current.add(Math.floor(seconds));
+      if (Number.isFinite(seconds)) {
+        position.current = seconds;
+        if (askingRef.current) {
+          control.current?.pause();
+          return;
+        }
+        const q = due(seconds);
+        if (q) {
+          ask(q);
+          return;
+        }
+        seenSeconds.current.add(Math.floor(seconds));
+        const step = lastPos.current === null ? 0 : seconds - lastPos.current;
+        if (step > 0 && step < 2) played.current += step;
+        lastPos.current = seconds;
+        const now = Date.now();
+        if (now - lastPing.current > 5000) {
+          lastPing.current = now;
+          window.dispatchEvent(new Event(PLAYING_EVENT));
+        }
+      }
       setPct(Math.max(currentPct(), lastSentPct.current));
     }
 
+    function flushVideo() {
+      const secs = Math.floor(played.current);
+      if (secs < 1) return;
+      played.current -= secs;
+      for (let left = secs; left > 0; left -= 60) track({ kind: 'video', ref: lessonId, seconds: Math.min(60, left) });
+    }
+
     async function post(useBeacon = false) {
+      flushVideo();
       const p = Math.max(currentPct(), lastSentPct.current);
       if (p <= lastSentPct.current) return;
       lastSentPct.current = p;
@@ -111,6 +187,7 @@ export function VideoPlayer({
     if (mode === 'sample') {
       const v = videoRef.current;
       if (!v) return;
+      control.current = { pause: () => v.pause(), play: () => void v.play().catch(() => {}) };
       const onTime = () => markSecond(v.currentTime, v.duration);
       const onMeta = () => {
         if (v.duration && Number.isFinite(v.duration)) durationRef.current = v.duration;
@@ -136,6 +213,7 @@ export function VideoPlayer({
         const playerjs = await import('player.js');
         if (cancelled || !iframeRef.current) return;
         const player = new playerjs.Player(iframeRef.current);
+        control.current = { pause: () => player.pause(), play: () => player.play() };
         player.on('timeupdate', ({ seconds, duration }) => markSecond(seconds, duration));
         player.on('pause', () => post());
         player.on('ended', () => post());
@@ -225,6 +303,28 @@ export function VideoPlayer({
             Sample clip - swap in the real Bunny video when it&apos;s ready.
           </p>
         </div>
+      )}
+
+      {asking && (
+        <VideoQuestionSheet
+          lessonId={lessonId}
+          question={asking}
+          number={totalPopups - pending.current.length}
+          total={totalPopups}
+          onDone={answered}
+        />
+      )}
+
+      {mode !== 'none' && totalPopups > 0 && !asking && (
+        <p className="text-sm text-gray-600">
+          {pending.current.length === totalPopups
+            ? totalPopups === 1
+              ? 'A question pops up during this video. It counts towards the quiz.'
+              : `${totalPopups} questions pop up during this video. They count towards the quiz.`
+            : pending.current.length > 0
+              ? `${pending.current.length} more ${pending.current.length === 1 ? 'question' : 'questions'} to come in this video.`
+              : 'All the questions in this video are done.'}
+        </p>
       )}
 
       {mode === 'none' && (

@@ -5,6 +5,7 @@ import { notFound } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { signedEmbedUrl } from '@/lib/bunny';
 import { VideoPlayer } from './video-player';
+import type { VideoQuestion } from './video-question';
 import { Quiz } from './quiz';
 import { ScormPlayer } from './scorm-player';
 import { WrittenPrompts } from './written-prompts';
@@ -93,6 +94,11 @@ export default async function LessonPage({
       (Boolean(progress?.watched_at) &&
         !(await supabase.rpc('get_lesson_quiz', { p_lesson_id: lesson.id })).data));
 
+  // Questions during the video (modules that turn it on), still to answer.
+  const popups = (lesson.kind === 'scorm'
+    ? []
+    : ((await supabase.rpc('get_video_questions', { p_lesson_id: lesson.id })).data ?? [])) as VideoQuestion[];
+
   // Lesson discussion: only when an admin has turned it on.
   const [{ data: mode }, { data: me }] = await Promise.all([
     supabase.rpc('discussion_mode'),
@@ -151,6 +157,7 @@ export default async function LessonPage({
         imageUrl={lesson.image_url}
         initialPct={progress?.watch_pct ?? 0}
         initiallyWatched={Boolean(progress?.watched_at)}
+        popups={popups}
       />
       )}
 

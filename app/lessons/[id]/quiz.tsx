@@ -4,8 +4,9 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { NextButton, type NextStep } from './next-button';
 import { QuestionStep, stepButton as primary, type StepMark, type StepRetry } from '@/components/question-step';
+import { VIDEO_ANSWERED_EVENT } from './video-question';
 
-type Question = { id: string; text: string; options: string[] };
+type Question = { id: string; text: string; options: string[]; during_video?: boolean };
 type Quiz = { pass_mark: number; questions: Question[] };
 type Marked = StepMark & { id: string };
 type Checked = (Marked & { stage?: 'reveal' }) | (StepRetry & { id: string; stage: 'retry' });
@@ -59,6 +60,8 @@ export function Quiz({
   const [loading, setLoading] = useState(unlocked);
   const [finishing, setFinishing] = useState(false);
   const [error, setError] = useState('');
+  // Answered during the video this time round: already counted, not asked again.
+  const [fromVideo, setFromVideo] = useState<string[]>([]);
 
   // The result is focused when it appears, so it's announced.
   const resultRef = useRef<HTMLDivElement>(null);
@@ -86,8 +89,10 @@ export function Quiz({
         const body = await res.json();
         if (cancelled) return;
         if (body.quiz) {
+          const qs = body.quiz.questions as Question[];
           setQuiz(body.quiz);
-          setOrder(shuffle(body.quiz.questions));
+          setFromVideo(qs.filter((q) => q.during_video).map((q) => q.id));
+          setOrder(shuffle(qs.filter((q) => !q.during_video)));
         }
       } catch {
         if (!cancelled) setError('Could not load the quiz. Refresh to try again.');
@@ -99,6 +104,21 @@ export function Quiz({
       cancelled = true;
     };
   }, [unlocked, lessonId, shuffle]);
+
+  // A question answered in the video after the quiz had loaded: drop it if
+  // it hasn't come up yet.
+  useEffect(() => {
+    const onAnswered = (e: Event) => {
+      const id = (e as CustomEvent<string>).detail;
+      setFromVideo((f) => (f.includes(id) ? f : [...f, id]));
+      setOrder((o) => {
+        const at = o.findIndex((q) => q.id === id);
+        return at > step ? o.filter((q) => q.id !== id) : o;
+      });
+    };
+    window.addEventListener(VIDEO_ANSWERED_EVENT, onAnswered);
+    return () => window.removeEventListener(VIDEO_ANSWERED_EVENT, onAnswered);
+  }, [step]);
 
   async function choose(oi: number) {
     if (!current || mark || checking !== null) return;
@@ -197,6 +217,7 @@ export function Quiz({
     setMarked({});
     setStep(0);
     setTaking(true);
+    setFromVideo([]);
     if (quiz) setOrder(shuffle(quiz.questions));
   }
 
@@ -311,6 +332,21 @@ export function Quiz({
             </button>
           )}
         </div>
+      )}
+
+      {!result && taking && fromVideo.length > 0 && (
+        <p className="rounded-lg bg-brand-soft p-3 text-sm text-brand-ink">
+          You answered {fromVideo.length} {fromVideo.length === 1 ? 'question' : 'questions'} during the video. Your
+          answers there count here.
+          {order.length > 0 && ` ${order.length} more to go.`}
+        </p>
+      )}
+
+      {/* Everything was asked during the video: straight to the result. */}
+      {!result && taking && quiz && order.length === 0 && fromVideo.length > 0 && (
+        <button type="button" onClick={finish} disabled={finishing} className={primary}>
+          {finishing ? 'Saving…' : 'See my result'}
+        </button>
       )}
 
       {/* One question at a time. */}
