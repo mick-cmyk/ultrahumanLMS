@@ -5,6 +5,7 @@ import { getProfile, type Role } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { getBrand, getBrandTokens } from '@/brands';
 import { ThemeToggle } from '@/components/theme-toggle';
+import { ActivityTracker } from '@/components/activity-tracker';
 import { BrandLogo } from '@/components/brand-logo';
 import { SideNav, type NavSection } from '@/components/side-nav';
 import { THEME_COOKIE } from '@/lib/theme';
@@ -30,7 +31,7 @@ function menuFor(role: Role, unread: number): NavSection[] {
       return [learning, messages];
     case 'viewer':
       return [
-        { title: 'Reporting', links: [{ href: '/reports', label: 'Reporting' }, { href: '/reports/skills', label: 'Skills' }] },
+        { title: 'Reporting', links: [{ href: '/reports', label: 'Reporting' }, { href: '/reports/impact', label: 'Impact' }, { href: '/reports/skills', label: 'Skills' }] },
         messages,
       ];
     case 'manager':
@@ -41,6 +42,7 @@ function menuFor(role: Role, unread: number): NavSection[] {
           links: [
             { href: '/team', label: 'My team' },
             { href: '/reports', label: 'Reporting' },
+            { href: '/reports/impact', label: 'Impact' },
             { href: '/reports/skills', label: 'Skills' },
           ],
         },
@@ -53,6 +55,7 @@ function menuFor(role: Role, unread: number): NavSection[] {
           title: 'Manage',
           links: [
             { href: '/reports', label: 'Reporting' },
+            { href: '/reports/impact', label: 'Impact' },
             { href: '/reports/skills', label: 'Skills' },
             { href: '/reports/questions', label: 'Questions' },
             { href: '/people', label: 'People' },
@@ -150,6 +153,7 @@ export default async function RootLayout({
       <body className="min-h-screen bg-surface text-gray-900 antialiased">
         {profile ? (
           <div className="lg:flex">
+            <ActivityTracker />
             <SideNav
               sections={menuFor(profile.role, unread)}
               logo={logo}

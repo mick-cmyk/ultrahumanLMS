@@ -211,12 +211,12 @@ export function SideNav({
   return (
     <>
       {/* Wide screens: the panel down the left. */}
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 border-r border-gray-200 border-t-4 border-t-brand lg:block">
+      <aside className="sticky top-0 hidden print:hidden h-screen w-64 shrink-0 border-r border-gray-200 border-t-4 border-t-brand lg:block">
         {panel}
       </aside>
 
       {/* Phones and tablets: a top bar, and the panel slides in. */}
-      <div className="sticky top-0 z-30 flex items-center gap-3 border-b border-gray-200 border-t-4 border-t-brand bg-surface px-4 py-2 lg:hidden">
+      <div className="sticky top-0 z-30 flex items-center gap-3 border-b border-gray-200 border-t-4 border-t-brand bg-surface px-4 py-2 lg:hidden print:hidden">
         <div className="min-w-0 flex-1">{logo}</div>
         <button
           type="button"

@@ -14,6 +14,7 @@
     "seed:load": "tsx --env-file=.env.local seed/octolab.ts load",
     "seed:purge": "tsx --env-file=.env.local seed/octolab.ts purge",
     "seed:mastery": "tsx --env-file=.env.local seed/mastery.ts",
+    "seed:activity": "tsx --env-file=.env.local seed/activity.ts",
     "admin:bootstrap": "tsx --env-file=.env.local scripts/bootstrap-admin.ts",
     "golive:check": "tsx --env-file=.env.local scripts/go-live-check.ts",
     "developer:set": "tsx --env-file=.env.local scripts/developer-set.ts",
